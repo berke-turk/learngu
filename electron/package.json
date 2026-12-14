@@ -2,7 +2,7 @@
   "name": "learngu",
   "productName": "Learngu",
   "version": "0.1.0",
-  "description": "Türkçe konuşanlar için yerel yapay zekâ destekli İngilizce öğretmeni",
+  "description": "A local-first AI English tutor with explanations in your native language",
   "main": "main.mjs",
   "type": "module",
   "author": "Learngu contributors",
