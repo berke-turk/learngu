@@ -1,0 +1,153 @@
+// İngilizce Koçu veri modeli — tek kullanıcı, userId yok. Bkz. PLAN.md "Veri modeli".
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+/// Seviye ve ayarlar (tek satır, id = 1)
+model Profile {
+  id               Int       @id @default(1)
+  cefrLevel        String    @default("A2") // A1..C2
+  levelProgress    Int       @default(0) // 0–100, bir sonraki seviyeye ilerleme
+  dailyGoalMinutes Int       @default(180)
+  streakDays       Int       @default(0)
+  lastStudyDate    DateTime?
+  placementDone    Boolean   @default(false)
+  placementAt      DateTime?
+  placementResult  String? // JSON: son seviye testinin sonucu (lib/placement-types.ts)
+  nativeLanguage   String? // ana dil kodu (lib/languages.ts); boşsa kurulum ekranı sorar
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+}
+
+/// Günlük çalışma kaydı
+model StudySession {
+  id        Int      @id @default(autoincrement())
+  date      String // YYYY-MM-DD (yerel gün)
+  block     String // vocab | lesson | listening | speaking | writing | test
+  minutes   Int      @default(0)
+  completed Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@unique([date, block])
+  @@index([date])
+}
+
+/// Hata kaydı — öğrenme motorunun girdisi
+model Mistake {
+  id             Int      @id @default(autoincrement())
+  original       String
+  corrected      String
+  type           String // present_perfect, articles, prepositions, word_order, vocabulary, ...
+  explanationTr  String
+  source         String // speaking | lesson | writing | placement
+  flaggedWrong   Boolean  @default(false) // "Bu düzeltme yanlış" — zayıf konu puanına sayılmaz
+  conversationId Int?
+  aiCallId       Int? // hatayı üreten yapay zekâ çağrısı (AiCall)
+  createdAt      DateTime @default(now())
+
+  @@index([type, createdAt])
+}
+
+/// Kelime kartı + FSRS durumu (ts-fsrs Card alanları)
+model Card {
+  id            Int       @id @default(autoincrement())
+  front         String // kelime / ifade
+  back          String // Türkçe anlam
+  example       String    @default("")
+  source        String // speaking | lesson | reading | manual
+  // FSRS
+  due           DateTime  @default(now())
+  stability     Float     @default(0)
+  difficulty    Float     @default(0)
+  elapsedDays   Int       @default(0)
+  scheduledDays Int       @default(0)
+  learningSteps Int       @default(0)
+  reps          Int       @default(0)
+  lapses        Int       @default(0)
+  state         Int       @default(0) // 0 New, 1 Learning, 2 Review, 3 Relearning
+  lastReview    DateTime?
+  /// İlk kez çalışıldığı an — günlük yeni kart sınırı (30) için
+  firstReviewedAt DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@unique([front])
+  @@index([due])
+}
+
+/// Konuşma oturumu
+model Conversation {
+  id              Int      @id @default(autoincrement())
+  scenario        String
+  messages        String   @default("[]") // JSON
+  score           Int?
+  feedbackSummary String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+/// Üretilen günlük ders
+model Lesson {
+  id        Int      @id @default(autoincrement())
+  date      String // YYYY-MM-DD
+  topic     String
+  content   String // JSON: anlatım + örnekler + alıştırmalar
+  score     Int?
+  aiCallId  Int? // dersi üreten yapay zekâ çağrısı (AiCall)
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+/// Dinleme + okuma: seviyeye göre üretilen metin ve anlama soruları
+model Reading {
+  id        Int      @id @default(autoincrement())
+  date      String // YYYY-MM-DD
+  level     String // üretildiği andaki CEFR seviyesi
+  topic     String // konu anahtarı (lib/reading-types.ts READING_TOPICS)
+  content   String // JSON: metin, sorular, cevaplar, işaretler (lib/reading.ts StoredReading)
+  score     Int?
+  aiCallId  Int? // metni üreten yapay zekâ çağrısı (AiCall)
+  createdAt DateTime @default(now())
+
+  @@index([date])
+}
+
+/// Her yapay zekâ çağrısı: ileride modeli eğitmek için ham veri (PLAN.md "Kendini eğiten yapı")
+model AiCall {
+  id        Int       @id @default(autoincrement())
+  task      String // coach.reply | coach.hint | lesson.generate | lesson.check | placement.speaking | placement.verify | cards.draft
+  provider  String // local | anthropic
+  model     String // GGUF dosya adı ya da Claude model kimliği
+  system    String    @default("")
+  history   String    @default("[]") // JSON: ChatTurn[]
+  prompt    String
+  output    String? // JSON: şemaya uyan cevap (hata olduysa boş)
+  error     String?
+  latencyMs Int
+  createdAt DateTime  @default(now())
+  labels    AiLabel[]
+
+  @@index([task, createdAt])
+}
+
+/// Bir çağrının kalitesi hakkında sinyal. Eğitim verisi yalnızca etiketli çağrılardan çıkar.
+model AiLabel {
+  id        Int      @id @default(autoincrement())
+  callId    Int
+  call      AiCall   @relation(fields: [callId], references: [id], onDelete: Cascade)
+  verdict   String // good | bad
+  source    String // user | rule | verifier | teacher
+  reason    String // örn. rating, correction_flagged:12, repeated_reply, exercise_flagged:3
+  corrected String? // JSON: aynı girdiye doğru cevap (varsa); tercih (DPO) çiftleri için
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([callId, source, reason])
+  @@index([source, verdict])
+}

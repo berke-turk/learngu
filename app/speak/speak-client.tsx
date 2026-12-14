@@ -1,0 +1,669 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
+import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
+import { useStudyTimer } from "@/hooks/use-study-timer";
+import { api } from "@/lib/api-client";
+import type { ChatMessage, ConversationDTO, Hint, TurnFeedback } from "@/lib/coach-types";
+import { mistakeLabel } from "@/lib/mistake-types";
+import { SCENARIO_CATEGORIES, scenarioText, type Scenario, type ScenarioCategory } from "@/lib/scenarios";
+import { cn } from "@/lib/utils";
+
+export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
+  const t = useT().speak;
+  const locale = useLocale();
+  const intl = useIntlLocale();
+  const text = (s: Scenario) => scenarioText(s, locale);
+  const [conversation, setConversation] = useState<ConversationDTO | null>(null);
+  const [recent, setRecent] = useState<ConversationDTO[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [category, setCategory] = useState<ScenarioCategory | "all">("all");
+
+  useEffect(() => {
+    if (conversation) return;
+    api<ConversationDTO[]>("/api/speak/conversations")
+      .then(setRecent)
+      .catch((e: Error) => setError(e.message));
+  }, [conversation]);
+
+  async function start(scenarioId: string) {
+    setError(null);
+    try {
+      setConversation(
+        await api<ConversationDTO>("/api/speak/conversations", {
+          method: "POST",
+          body: JSON.stringify({ scenario: scenarioId }),
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  if (conversation) {
+    const scenario = scenarios.find((s) => s.id === conversation.scenario);
+    return (
+      <ChatView
+        key={conversation.id}
+        conversation={conversation}
+        title={scenario ? text(scenario).title : conversation.scenario}
+        voice={scenario?.voice}
+        onChange={setConversation}
+        onBack={() => setConversation(null)}
+      />
+    );
+  }
+
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
+      <div>
+        <h1 className="text-3xl font-extrabold">{t.title}</h1>
+        <p className="text-muted-foreground text-sm">{t.intro(scenarios.length)}</p>
+      </div>
+      {error && <ErrorBox message={error} />}
+
+      <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.groups}>
+        {[{ id: "all" as const, titleTr: t.all, titleEn: t.all }, ...SCENARIO_CATEGORIES].map((c) => {
+          const count = c.id === "all" ? scenarios.length : scenarios.filter((s) => s.category === c.id).length;
+          const on = category === c.id;
+          return (
+            <button
+              key={c.id}
+              type="button"
+              role="tab"
+              aria-selected={on}
+              onClick={() => setCategory(c.id)}
+              className={cn(
+                "rounded-full px-3.5 py-1.5 text-sm font-medium ring-1 transition-colors",
+                on
+                  ? "bg-primary text-primary-foreground ring-primary"
+                  : "bg-card text-muted-foreground ring-foreground/10 hover:text-foreground",
+              )}
+            >
+              {locale === "tr" ? c.titleTr : c.titleEn} <span className="opacity-70">{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {SCENARIO_CATEGORIES.filter((c) => category === "all" || category === c.id).map((c) => {
+        const list = scenarios
+          .filter((s) => s.category === c.id)
+          .sort((a, b) => LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]);
+        if (!list.length) return null;
+        return (
+          <section key={c.id} className="flex flex-col gap-3">
+            {category === "all" && <h2 className="text-lg font-bold">{locale === "tr" ? c.titleTr : c.titleEn}</h2>}
+            <div className="grid gap-3 sm:grid-cols-2">
+              {list.map((s) => (
+                <button key={s.id} type="button" onClick={() => start(s.id)} className="group rounded-2xl text-left">
+                  <Card className="group-hover:ring-primary/50 h-full transition-all group-hover:-translate-y-0.5">
+                    <CardHeader className="grid-cols-[auto_1fr] gap-x-3">
+                      <span
+                        className="bg-accent row-span-2 flex size-11 items-center justify-center rounded-xl text-2xl"
+                        aria-hidden
+                      >
+                        {s.icon}
+                      </span>
+                      <CardTitle className="flex items-center justify-between gap-2">
+                        {text(s).title}
+                        <span
+                          className="text-muted-foreground ring-foreground/10 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1"
+                          title={t.minLevel}
+                        >
+                          {s.level}+
+                        </span>
+                      </CardTitle>
+                      <CardDescription>{text(s).description}</CardDescription>
+                    </CardHeader>
+                  </Card>
+                </button>
+              ))}
+            </div>
+          </section>
+        );
+      })}
+
+      {recent.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <h2 className="text-lg font-bold">{t.recent}</h2>
+          {recent.map((c) => {
+            const turns = c.messages.filter((m) => m.role === "user").length;
+            const sc = scenarios.find((s) => s.id === c.scenario);
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => setConversation(c)}
+                className="bg-card ring-foreground/[0.07] hover:bg-accent flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm ring-1 transition-colors"
+              >
+                <span className="flex items-center gap-2 font-medium">
+                  <span aria-hidden>{sc?.icon ?? "💬"}</span>
+                  {sc ? text(sc).title : c.scenario}
+                </span>
+                <span className="text-muted-foreground">
+                  {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
+                </span>
+              </button>
+            );
+          })}
+        </section>
+      )}
+    </main>
+  );
+}
+
+const LEVEL_ORDER = { A1: 0, A2: 1, B1: 2 } as const;
+
+function ChatView({
+  conversation,
+  title,
+  voice,
+  onChange,
+  onBack,
+}: {
+  conversation: ConversationDTO;
+  title: string;
+  voice?: string;
+  onChange: (c: ConversationDTO) => void;
+  onBack: () => void;
+}) {
+  const t = useT().speak;
+  const [text, setText] = useState("");
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
+  const [hintLoading, setHintLoading] = useState(false);
+  const bottomRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const waitingForUser = conversation.messages.at(-1)?.role === "assistant";
+
+  const tts = useSpeechSynthesis(voice);
+  useStudyTimer("speaking");
+  const micBaseRef = useRef("");
+  const stt = useSpeechRecognition((final, interim) => {
+    const spoken = (final + interim).trim();
+    const base = micBaseRef.current;
+    setText(base && spoken ? `${base} ${spoken}` : base || spoken);
+  });
+
+  function toggleMic() {
+    if (stt.listening) {
+      stt.stop();
+      return;
+    }
+    tts.stop(); // koç konuşurken mikrofon onu duymasın
+    micBaseRef.current = text.trim();
+    stt.start();
+  }
+
+  // Koçun yeni cevabını otomatik oku. Eski bir sohbet açılınca geçmişi okuma;
+  // yeni sohbette açılış cümlesini oku.
+  const messageCount = conversation.messages.length;
+  const lastSpokenRef = useRef(messageCount > 1 ? messageCount - 1 : -1);
+  const { autoRead, speak } = tts;
+  useEffect(() => {
+    const idx = conversation.messages.length - 1;
+    const last = conversation.messages[idx];
+    if (last?.role === "assistant" && idx > lastSpokenRef.current) {
+      lastSpokenRef.current = idx;
+      if (autoRead) speak(last.content);
+    }
+  }, [conversation.messages, autoRead, speak]);
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [conversation.messages.length, pending, hint]);
+
+  async function askHint() {
+    setError(null);
+    setHintLoading(true);
+    try {
+      setHint(await api<Hint>(`/api/speak/conversations/${conversation.id}/hint`, { method: "POST" }));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setHintLoading(false);
+    }
+  }
+
+  function applySuggestion(en: string) {
+    setText(en);
+    inputRef.current?.focus();
+  }
+
+  async function send() {
+    const message = text.trim();
+    if (!message || pending) return;
+    if (stt.listening) stt.stop();
+    setError(null);
+    setPending(message);
+    setText("");
+    setHint(null);
+    try {
+      onChange(
+        await api<ConversationDTO>(`/api/speak/conversations/${conversation.id}/messages`, {
+          method: "POST",
+          body: JSON.stringify({ text: message }),
+        }),
+      );
+    } catch (e) {
+      setError((e as Error).message);
+      setText(message); // mesaj kaybolmasın, düzeltip tekrar gönderilebilsin
+    } finally {
+      setPending(null);
+    }
+  }
+
+  async function flag(mistakeId: number, flaggedWrong: boolean) {
+    try {
+      await api(`/api/mistakes/${mistakeId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ flaggedWrong }),
+      });
+      onChange({
+        ...conversation,
+        messages: conversation.messages.map((m) =>
+          m.role === "user" && m.feedback
+            ? {
+                ...m,
+                feedback: {
+                  ...m.feedback,
+                  corrections: m.feedback.corrections.map((c) =>
+                    c.mistakeId === mistakeId ? { ...c, flaggedWrong } : c,
+                  ),
+                },
+              }
+            : m,
+        ),
+      });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function rate(index: number, rating: "good" | "bad" | null) {
+    try {
+      const updated = await api<ConversationDTO>(`/api/speak/conversations/${conversation.id}/rating`, {
+        method: "POST",
+        body: JSON.stringify({ index, rating }),
+      });
+      onChange(updated);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  return (
+    <main
+      className="mx-auto flex h-[calc(100dvh-var(--nav-bottom))] w-full max-w-3xl flex-col"
+      data-speak-voice={voice}
+    >
+      <header className="flex items-center gap-3 border-b p-3">
+        <Button variant="ghost" size="sm" onClick={onBack}>
+          {t.back}
+        </Button>
+        <h1 className="font-bold">{title}</h1>
+        {tts.supported && (
+          <div className="ml-auto flex items-center gap-1 text-sm">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => tts.setAutoRead(!tts.autoRead)}
+            >
+              {tts.autoRead ? t.autoReadOn : t.autoReadOff}
+            </Button>
+            <select
+              value={tts.rate}
+              onChange={(e) => tts.setRate(Number(e.target.value))}
+              className="bg-background rounded-md border px-1 py-1 text-xs"
+              aria-label={t.speed}
+            >
+              <option value={0.75}>{t.speeds.slow}</option>
+              <option value={0.95}>{t.speeds.normal}</option>
+              <option value={1.1}>{t.speeds.fast}</option>
+            </select>
+          </div>
+        )}
+      </header>
+
+      <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
+        {conversation.messages.map((m, i) => (
+          <MessageBubble key={i} message={m} onFlag={flag} onRate={(r) => rate(i, r)} tts={tts} />
+        ))}
+        {pending && (
+          <>
+            <Bubble role="user">{pending}</Bubble>
+            <p className="text-muted-foreground text-sm">{t.typing}</p>
+          </>
+        )}
+        <div ref={bottomRef} />
+      </div>
+
+      <div className="flex flex-col gap-2 border-t p-3">
+        {error && <ErrorBox message={error} />}
+        {stt.error && <ErrorBox message={stt.error} />}
+        {hint && (
+          <HintPanel hint={hint} onUse={applySuggestion} onClose={() => setHint(null)} tts={tts} />
+        )}
+        {!hint && waitingForUser && !pending && (
+          <Button
+            variant="outline"
+            size="sm"
+            className="self-start"
+            onClick={askHint}
+            disabled={hintLoading}
+          >
+            {hintLoading ? t.hintLoading : t.hint}
+          </Button>
+        )}
+        <div className="flex items-end gap-2">
+          <Textarea
+            ref={inputRef}
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            placeholder={
+              stt.listening ? t.listening : stt.supported ? t.placeholder : t.placeholderNoMic
+            }
+            rows={2}
+            className="min-h-12 resize-none"
+            autoFocus
+          />
+          {stt.supported && (
+            <Button
+              type="button"
+              variant={stt.listening ? "destructive" : "outline"}
+              onClick={toggleMic}
+              disabled={pending !== null}
+              aria-label={stt.listening ? t.stopListening : t.dictate}
+              className={cn(stt.listening && "animate-pulse")}
+            >
+              {stt.listening ? "⏹" : "🎤"}
+            </Button>
+          )}
+          <Button onClick={send} disabled={!text.trim() || pending !== null}>
+            {t.send}
+          </Button>
+        </div>
+      </div>
+    </main>
+  );
+}
+
+type TTS = ReturnType<typeof useSpeechSynthesis>;
+
+function SpeakButton({ text, tts, className }: { text: string; tts: TTS; className?: string }) {
+  const c = useT().cards;
+  if (!tts.supported) return null;
+  const active = tts.speakingText === text;
+  const loading = tts.loadingText === text;
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (active) tts.stop();
+        else tts.speak(text);
+      }}
+      className={cn("text-muted-foreground hover:text-foreground shrink-0 text-sm", className)}
+      aria-label={active ? c.stopReading : c.readAloud}
+    >
+      {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
+    </button>
+  );
+}
+
+function Bubble({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
+  return (
+    <div
+      data-speak
+      className={cn(
+        "max-w-[85%] rounded-2xl px-4 py-2.5 leading-relaxed whitespace-pre-wrap",
+        role === "user"
+          ? "bg-primary text-primary-foreground self-end rounded-br-md"
+          : "bg-card ring-foreground/[0.07] self-start rounded-bl-md ring-1",
+      )}
+    >
+      {children}
+    </div>
+  );
+}
+
+function MessageBubble({
+  message,
+  onFlag,
+  onRate,
+  tts,
+}: {
+  message: ChatMessage;
+  onFlag: (mistakeId: number, flaggedWrong: boolean) => void;
+  onRate: (rating: "good" | "bad" | null) => void;
+  tts: TTS;
+}) {
+  if (message.role === "assistant") {
+    return (
+      <div className="flex items-end gap-1 self-start">
+        <Bubble role="assistant">{message.content}</Bubble>
+        <SpeakButton text={message.content} tts={tts} className="mb-2" />
+        {message.callId && <RateButtons rating={message.rating} onRate={onRate} />}
+      </div>
+    );
+  }
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Bubble role="user">{message.content}</Bubble>
+      {message.feedback && <FeedbackBox feedback={message.feedback} onFlag={onFlag} tts={tts} />}
+    </div>
+  );
+}
+
+function FeedbackBox({
+  feedback,
+  onFlag,
+  tts,
+}: {
+  feedback: TurnFeedback;
+  onFlag: (mistakeId: number, flaggedWrong: boolean) => void;
+  tts: TTS;
+}) {
+  const t = useT().speak;
+  const locale = useLocale();
+  const native = useNativeLanguage();
+  const usedNative = Boolean(feedback.usedNativeLanguage ?? feedback.usedTurkish);
+  const count = feedback.corrections.filter((c) => !c.flaggedWrong).length;
+  const [open, setOpen] = useState(count > 0 || usedNative);
+  const addedWords = feedback.newWords.filter((w) => w.added).length;
+
+  return (
+    <div className="w-full max-w-[85%] text-sm">
+      <button
+        type="button"
+        onClick={() => setOpen(!open)}
+        className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-2"
+      >
+        {usedNative ? (
+          <Badge variant="outline">{native.toUpperCase()} → EN</Badge>
+        ) : count > 0 ? (
+          <Badge variant="destructive">{t.corrections(count)}</Badge>
+        ) : (
+          <Badge variant="secondary">{t.noMistakes}</Badge>
+        )}
+        {addedWords > 0 && <Badge variant="outline">{t.addedCards(addedWords)}</Badge>}
+        <span>{open ? t.hide : t.show}</span>
+      </button>
+
+      {open && (
+        <div className="bg-card mt-2 flex flex-col gap-3 rounded-lg border p-3">
+          {feedback.corrections.map((c) => (
+            <div key={c.mistakeId} className={cn("flex flex-col gap-1", c.flaggedWrong && "opacity-50")}>
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge variant="outline">{mistakeLabel(c.type, locale)}</Badge>
+                <button
+                  type="button"
+                  onClick={() => onFlag(c.mistakeId, !c.flaggedWrong)}
+                  className="text-muted-foreground hover:text-foreground text-xs underline"
+                >
+                  {c.flaggedWrong ? t.unflag : t.flagCorrection}
+                </button>
+              </div>
+              <p>
+                <span data-speak className="text-destructive line-through">
+                  {c.original}
+                </span>
+                {" → "}
+                <span data-speak className="font-medium text-green-700 dark:text-green-400">
+                  {c.corrected}
+                </span>
+              </p>
+              <p className="text-muted-foreground">{c.explanationTr}</p>
+            </div>
+          ))}
+
+          {feedback.betterVersion && (
+            <div>
+              <p className="text-muted-foreground text-xs">
+                {usedNative ? t.sayItLikeThis : t.moreNatural}
+              </p>
+              <p className="flex items-start gap-2 italic">
+                <span data-speak>{feedback.betterVersion}</span>
+                <SpeakButton text={feedback.betterVersion} tts={tts} />
+              </p>
+            </div>
+          )}
+
+          {feedback.newWords.length > 0 && (
+            <div className="flex flex-col gap-1">
+              <p className="text-muted-foreground text-xs">{t.newWords}</p>
+              {feedback.newWords.map((w) => (
+                <p key={w.word}>
+                  <span data-speak className="font-medium">
+                    {w.word}
+                  </span>{" "}
+                  — {w.meaningTr}
+                  {!w.added && <span className="text-muted-foreground text-xs">{t.alreadyInCards}</span>}
+                </p>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function HintPanel({
+  hint,
+  onUse,
+  onClose,
+  tts,
+}: {
+  hint: Hint;
+  onUse: (en: string) => void;
+  onClose: () => void;
+  tts: TTS;
+}) {
+  const t = useT().speak;
+  return (
+    <div className="bg-card flex max-h-[45dvh] flex-col gap-3 overflow-y-auto rounded-lg border p-3 text-sm">
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <p className="text-muted-foreground text-xs">{t.whatAsks}</p>
+          <p className="font-medium">{hint.questionTr}</p>
+        </div>
+        <Button variant="ghost" size="sm" onClick={onClose} aria-label={t.closeHint}>
+          ✕
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <p className="text-muted-foreground text-xs">{t.examples}</p>
+        {hint.suggestions.map((sug, i) => (
+          <button
+            key={i}
+            type="button"
+            onClick={() => onUse(sug.en)}
+            className="hover:border-primary flex flex-col gap-0.5 rounded-md border p-2 text-left transition-colors"
+          >
+            <span className="flex items-center gap-2">
+              <Badge variant="secondary">{t.levels[sug.level]}</Badge>
+              <span data-speak className="flex-1">
+                {sug.en}
+              </span>
+              <SpeakButton text={sug.en} tts={tts} />
+            </span>
+            <span className="text-muted-foreground text-xs">{sug.tr}</span>
+          </button>
+        ))}
+      </div>
+
+      {hint.usefulPhrases.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <p className="text-muted-foreground text-xs">{t.phrases}</p>
+          {hint.usefulPhrases.map((p, i) => (
+            <p key={i}>
+              <span data-speak className="font-medium">
+                {p.en}
+              </span>{" "}
+              — {p.tr}
+            </p>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ErrorBox({ message }: { message: string }) {
+  return (
+    <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
+      {message}
+    </div>
+  );
+}
+
+/** Koç cevabına 👍/👎: modelin ileride eğitilmesi için etiket (PLAN.md "Kendini eğiten yapı"). */
+function RateButtons({
+  rating,
+  onRate,
+}: {
+  rating?: "good" | "bad";
+  onRate: (rating: "good" | "bad" | null) => void;
+}) {
+  const t = useT().speak;
+  const options = [
+    { value: "good", icon: "👍", label: t.goodReply },
+    { value: "bad", icon: "👎", label: t.badReply },
+  ] as const;
+  return (
+    <div className="mb-2 flex">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          onClick={() => onRate(rating === o.value ? null : o.value)}
+          aria-label={o.label}
+          aria-pressed={rating === o.value}
+          title={rating === o.value ? t.removeRating : o.label}
+          className={cn(
+            "rounded-md px-1 py-0.5 text-xs transition",
+            rating === o.value ? "bg-muted opacity-100" : "opacity-30 grayscale hover:opacity-80 hover:grayscale-0",
+          )}
+        >
+          {o.icon}
+        </button>
+      ))}
+    </div>
+  );
+}

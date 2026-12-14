@@ -1,0 +1,9 @@
+# Bütün metin dosyaları depoda ve çalışma kopyasında LF satır sonuyla (Windows, macOS ve Linux'ta aynı)
+* text=auto eol=lf
+
+# İkili dosyalar: satır sonu dönüştürme yok
+*.png binary
+*.ico binary
+*.wav binary
+*.db binary
+*.gguf binary

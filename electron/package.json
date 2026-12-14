@@ -1,0 +1,10 @@
+{
+  "name": "learngu",
+  "productName": "Learngu",
+  "version": "0.1.0",
+  "description": "Türkçe konuşanlar için yerel yapay zekâ destekli İngilizce öğretmeni",
+  "main": "main.mjs",
+  "type": "module",
+  "author": "Learngu contributors",
+  "license": "AGPL-3.0-or-later"
+}

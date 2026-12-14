@@ -1,69 +1,206 @@
-import Image from "next/image";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import { Suspense } from "react";
+import { buttonVariants } from "@/components/ui/button";
+import { BlockIcon } from "@/components/block-icon";
+import { Logo } from "@/components/logo";
+import { Card, CardContent } from "@/components/ui/card";
+import { getProvider } from "@/lib/ai";
+import { getToday, type TodayBlock } from "@/lib/dashboard";
+import { needsSetup } from "@/lib/settings";
+import { INTL_LOCALE, messagesFor, type Messages } from "@/lib/i18n";
+import { getLocale, getSavedNativeLanguage } from "@/lib/i18n/server";
+import { cn } from "@/lib/utils";
 
-export default function Home() {
+export default function TodayPage() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
+    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
+      <Suspense fallback={<p className="text-muted-foreground">Yükleniyor…</p>}>
+        <Today />
+      </Suspense>
+    </main>
+  );
+}
+
+async function Today() {
+  await connection(); // her istekte güncel veri
+  // İlk açılış: yapay zekâ modeli yoksa önce kurulum ekranı
+  if (needsSetup() || !(await getSavedNativeLanguage())) redirect("/setup");
+  const t = await getToday();
+  // İlk açılışta seviye testi (PLAN.md "Ekranlar"): yapılmadıysa ya da atlanmadıysa oraya git.
+  if (!t.placementDone) redirect("/placement");
+  const locale = await getLocale();
+  const m = messagesFor(locale);
+
+  const now = new Date(t.date);
+  const date = now.toLocaleDateString(INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" });
+  const pct = t.plannedMinutes ? Math.round((t.doneMinutes / t.plannedMinutes) * 100) : 0;
+  const hour = now.getHours();
+  const greeting = m.today.greeting(hour);
+
+  return (
+    <>
+      <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-4 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <Logo className="mb-3" markClassName="size-7" />
+            <p className="text-muted-foreground text-sm capitalize">{date}</p>
+            <h1 className="text-3xl font-extrabold">{greeting} 👋</h1>
+          </div>
+          <div className="flex items-center gap-2 text-sm">
+            <span
+              title={m.today.longestStreak(t.streak.longest)}
+              className="bg-coral/15 text-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold"
+            >
+              🔥 {m.today.streakDays(t.streak.current)}
+            </span>
+            <Link
+              href="/progress"
+              className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
+            >
+              {t.level}
+              {t.nextLevel && <span className="text-muted-foreground font-medium">→ {t.nextLevel} %{t.levelProgress}</span>}
+            </Link>
+          </div>
+        </div>
+
+        <Card>
+          <CardContent className="flex items-center gap-5">
+            <ProgressRing pct={pct} label={m.today.progressLabel} />
+            <div className="flex min-w-0 flex-1 flex-col gap-3">
+              <div>
+                <p className="text-lg font-bold">
+                  {t.doneMinutes} <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
+                </p>
+                <p className="text-muted-foreground text-sm">
+                  {t.remainingMinutes > 0
+                    ? m.today.minutesLeft(t.remainingMinutes, !t.streak.todayDone && t.streak.current > 0)
+                    : m.today.allDone}
+                </p>
+              </div>
+              {t.next?.href ? (
+                <Link href={t.next.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-fit")}>
+                  <BlockIcon block={t.next.key} className="size-4" /> {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
+                </Link>
+              ) : (
+                <p className="text-sm">{m.today.blocksDone}</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </section>
+
+      <h2 className="mt-2 text-lg font-bold">{m.today.program}</h2>
+      <ol className="grid gap-3 sm:grid-cols-2">
+        {t.blocks.map((b, i) => (
+          <li key={b.key}>
+            <BlockRow block={b} index={i + 1} isNext={t.next?.key === b.key} m={m} />
+          </li>
+        ))}
+      </ol>
+
+      <p className="text-muted-foreground text-center text-xs">
+        <Link href="/setup" className="underline">
+          {getProvider() === "local" ? m.today.aiLocal : m.today.aiClaude}
+        </Link>{" "}
+        ·{" "}
+        <Link href="/placement" className="underline">
+          {m.today.placementTest}
+        </Link>
+      </p>
+    </>
+  );
+}
+
+/** Bugünkü dakika hedefi için halka. */
+function ProgressRing({ pct, label }: { pct: number; label: string }) {
+  const r = 34;
+  const c = 2 * Math.PI * r;
+  const value = Math.min(100, Math.max(0, pct));
+  return (
+    <div
+      className="relative size-24 shrink-0"
+      role="progressbar"
+      aria-valuenow={value}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-label={label}
+    >
+      <svg viewBox="0 0 80 80" className="size-full -rotate-90">
+        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-muted" />
+        <circle
+          cx="40"
+          cy="40"
+          r={r}
+          fill="none"
+          strokeWidth="8"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - value / 100)}
+          className="stroke-primary transition-[stroke-dashoffset] duration-700"
         />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+      </svg>
+      <span className="absolute inset-0 flex items-center justify-center text-xl font-extrabold">%{value}</span>
     </div>
+  );
+}
+
+const STATUS_CLASS: Record<TodayBlock["status"], string> = {
+  done: "bg-success/15 text-success",
+  in_progress: "bg-coral/15 text-foreground",
+  todo: "bg-muted text-muted-foreground",
+  soon: "bg-muted text-muted-foreground",
+};
+
+function BlockRow({ block: b, index, isNext, m }: { block: TodayBlock; index: number; isNext: boolean; m: Messages }) {
+  const status = { label: m.today.status[b.status], className: STATUS_CLASS[b.status] };
+  const pct = b.status === "done" ? 100 : Math.min(100, Math.round((b.minutesDone / b.minutes) * 100));
+  const content = (
+    <div
+      className={cn(
+        "bg-card ring-foreground/[0.07] flex h-full items-center gap-3 rounded-2xl p-4 ring-1 transition-all",
+        b.href && "hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_oklch(0.3_0.1_285/0.4)]",
+        isNext && "ring-primary/60 ring-2",
+        b.status === "soon" && "opacity-55",
+      )}
+    >
+      <span
+        className="flex size-12 shrink-0 items-center justify-center rounded-xl"
+        style={{ background: `color-mix(in oklch, ${b.color} 16%, transparent)`, color: b.color }}
+        aria-hidden
+      >
+        <BlockIcon block={b.key} className="size-6" />
+      </span>
+      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="truncate font-semibold">
+            <span className="text-muted-foreground mr-1 text-xs">{index}.</span>
+            {m.blocks[b.key as keyof Messages["blocks"]]}
+          </span>
+          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.className)}>
+            {status.label}
+          </span>
+        </div>
+        <div className="text-muted-foreground flex items-baseline justify-between gap-2 text-xs">
+          <span className="truncate">{b.detail}</span>
+          <span className="shrink-0 tabular-nums">
+            {b.minutesDone}/{m.common.minutes(b.minutes)}
+          </span>
+        </div>
+        {b.status !== "soon" && (
+          <div className="bg-muted h-1.5 overflow-hidden rounded-full">
+            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: b.color }} />
+          </div>
+        )}
+      </div>
+    </div>
+  );
+  return b.href ? (
+    <Link href={b.href} className="block h-full rounded-2xl">
+      {content}
+    </Link>
+  ) : (
+    content
   );
 }

@@ -1,0 +1,35 @@
+# Learngu masaüstü kurulum dosyası (Windows). Kullanım: npm run dist
+appId: app.learngu.desktop
+productName: Learngu
+copyright: Copyright © 2026 Learngu contributors
+electronVersion: 45.7.0
+directories:
+  app: electron
+  output: dist
+  buildResources: build
+files:
+  - main.mjs
+  - package.json
+# Proje kökündeki node_modules'u uygulama arşivine koyma: sunucunun paketleri dist-stage'de hazır.
+# (electron/package.json'da bağımlılık olmadığı için electron-builder yoksa kökü toplar.)
+beforeBuild: scripts/electron-before-build.cjs
+extraResources:
+  - from: dist-stage/server
+    to: server
+  # electron-builder kaynağın kökündeki node_modules klasörünü her zaman atlar; ayrıca ekle
+  - from: dist-stage/server/node_modules
+    to: server/node_modules
+  - from: dist-stage/node
+    to: node
+win:
+  target: nsis
+  icon: public/icons/learngu-1024.png
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Learngu
+  deleteAppDataOnUninstall: false
+  artifactName: Learngu-Setup-${version}.${ext}
+  license: LICENSE

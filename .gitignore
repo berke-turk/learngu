@@ -39,3 +39,24 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+/lib/generated/prisma
+/lib/generated
+/prisma/*.db
+/prisma/*.db-journal
+!.env.example
+/.cache
+
+# eğitim verisi: kişisel konuşmalar içerir, depoya girmez
+/data/
+
+# yerel yapay zekâ modelleri (GB boyutunda)
+/models/
+
+# masaüstü paketleme çıktıları
+/dist/
+/dist-stage/
+# kurulum ekranı ayarları ve indirilen modeller (kaynak koddan çalışırken)
+/.learngu/
+# Claude Code yerel ayarları
+/.claude/
