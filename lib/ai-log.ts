@@ -21,6 +21,7 @@ export type AITask =
   | "placement.speaking"
   | "placement.verify"
   | "cards.draft"
+  | "cards.enrich"
   | "selection.translate"
   | "other";
 

@@ -43,6 +43,7 @@ function eta(t: Messages["setup"], seconds?: number) {
 
 export function SetupClient() {
   const t = useT().setup;
+  const common = useT().common;
   const router = useRouter();
   const [state, setState] = useState<SetupState | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -174,7 +175,7 @@ export function SetupClient() {
                   <div className="bg-primary h-full rounded-full transition-[width]" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-muted-foreground text-sm">
-                  %{pct} · {gb(d!.downloadedBytes)} / {gb(d!.totalBytes)} GB {eta(t, d?.etaSeconds) && `· ${eta(t, d?.etaSeconds)}`}
+                  {common.percent(pct)} · {gb(d!.downloadedBytes)} / {gb(d!.totalBytes)} GB {eta(t, d?.etaSeconds) && `· ${eta(t, d?.etaSeconds)}`}
                 </p>
                 {status === "error" && <p className="text-destructive text-sm">{d?.error}</p>}
                 <div className="flex gap-2">

@@ -352,6 +352,7 @@ function ProgressBar({ value, total, label }: { value: number; total: number; la
 
 function Result({ result, onRetake }: { result: PlacementResultDTO; onRetake: () => void }) {
   const t = useT().placement;
+  const common = useT().common;
   const intl = useIntlLocale();
   return (
     <>
@@ -365,7 +366,7 @@ function Result({ result, onRetake }: { result: PlacementResultDTO; onRetake: ()
                 <div className="bg-primary h-full" style={{ width: `${result.levelProgress}%` }} />
               </div>
               <span className="text-sm">
-                {result.cefrLevel} → {result.nextLevel}: %{result.levelProgress}
+                {result.cefrLevel} → {result.nextLevel}: {common.percent(result.levelProgress)}
               </span>
             </div>
           )}

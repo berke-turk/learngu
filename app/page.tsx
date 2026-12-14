@@ -60,14 +60,14 @@ async function Today() {
               className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
             >
               {t.level}
-              {t.nextLevel && <span className="text-muted-foreground font-medium">→ {t.nextLevel} %{t.levelProgress}</span>}
+              {t.nextLevel && <span className="text-muted-foreground font-medium">→ {t.nextLevel} {m.common.percent(t.levelProgress)}</span>}
             </Link>
           </div>
         </div>
 
         <Card>
           <CardContent className="flex items-center gap-5">
-            <ProgressRing pct={pct} label={m.today.progressLabel} />
+            <ProgressRing pct={pct} label={m.today.progressLabel} percent={m.common.percent} />
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <div>
                 <p className="text-lg font-bold">
@@ -114,7 +114,7 @@ async function Today() {
 }
 
 /** Bugünkü dakika hedefi için halka. */
-function ProgressRing({ pct, label }: { pct: number; label: string }) {
+function ProgressRing({ pct, label, percent }: { pct: number; label: string; percent: (n: number) => string }) {
   const r = 34;
   const c = 2 * Math.PI * r;
   const value = Math.min(100, Math.max(0, pct));
@@ -141,7 +141,7 @@ function ProgressRing({ pct, label }: { pct: number; label: string }) {
           className="stroke-primary transition-[stroke-dashoffset] duration-700"
         />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xl font-extrabold">%{value}</span>
+      <span className="absolute inset-0 flex items-center justify-center text-xl font-extrabold">{percent(value)}</span>
     </div>
   );
 }

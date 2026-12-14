@@ -23,6 +23,7 @@
 | 6 | [Yapay zekâ kalitesi](04-model-kalitesi.md) | Orta-yüksek | ~1 gün | Yanlış çeviri ve anlam yanlış öğrenmeye yol açar |
 | 7 | [Telaffuz](06-telaffuz.md) | Orta | 1–2 gün | Konuşma hedefi için önemli; yeni model indirmesi gerekir |
 | 8 | [Eğitim verisi ve kendi model](05-egitim-verisi.md) | Uzun vade | sürekli | Ticari model hedefinin temeli; kullanım biriktikçe |
+| ✅ | [Kelime kartlarında "Yazarak çalış"](09-yazarak-kelime.md) | Orta | 1,5 gün | Yapıldı: anlamdan yaz, cümleyi dikte et, yazım hataları kaydedilir |
 
 Not: 1. maddeden sonra en değerli şey 1–2 hafta gerçekten kullanmak. Hangi eksiğin gerçekten can sıktığını kullanım gösterir; sıra buna göre değişebilir.
 

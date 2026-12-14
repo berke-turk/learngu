@@ -8,8 +8,17 @@
 
 <p align="center">
   <b>Kendi bilgisayarında çalışan</b> yapay zekâ destekli İngilizce öğretmeni. Açıklamalar senin ana dilinde.<br/>
-  Ücretsiz · internetsiz çalışır · verilerin sende kalır
+  Ücretsiz · internetsiz çalışır · açık kaynak · verilerin sende kalır
 </p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>⬇️ Windows için indir</b></a> ·
+  <a href="#-özellik-turu">Özellik turu</a> ·
+  <a href="#-nasıl-kullanılır">Nasıl kullanılır</a> ·
+  <a href="docs/Learngu-Kullanim-Kilavuzu.pdf">Kullanım kılavuzu (PDF)</a>
+</p>
+
+<p align="center"><img src="docs/images/tr-today.png" alt="Learngu Bugün ekranı" width="720" /></p>
 
 ---
 
@@ -17,28 +26,80 @@ Learngu her gün sana kişisel bir çalışma programı hazırlar: kelime tekrar
 
 Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, abonelik ya da bulut sunucusu yoktur.
 
-## Özellikler
+## 👀 Özellik turu
 
-- **Bugün ekranı:** Günlük program, seri, ilerleme ve sıradaki blok.
-- **Kelime kartları:** FSRS aralıklı tekrar algoritması. Her kartta ana dilinde anlam, örnek cümle ve sesli okunuş var.
-- **Ders:** Zayıf konuna göre ana dilinde anlatım, örnekler ve 10 alıştırma. Üretilen sorular otomatik kalite kontrolünden geçer (hatalı boşluk, belirsiz şık ve tekrar eden sorular yakalanıp yeniden yazılır). Yanlış cevaplarda geri bildirim senin cevabına göre verilir.
-- **Dinleme + okuma:** Seviyene uygun metin üretilir. Önce metni görmeden dinlersin, sonra okursun; 7 anlama sorusu ve kartlara eklenebilen önemli kelimeler var.
-- **Konuşma koçu:** İş mülakatı, standup, kod incelemesi, ev kiralama, doktor gibi 52 senaryo. Her cümlende düzeltme ve daha doğal söyleyiş gösterilir.
-- **Her yerde seç → dinle / çevir / karta ekle:** Herhangi bir İngilizce kelimeyi ya da ifadeyi seç.
-- **Seviye testi ve ilerleme ekranı:** CEFR seviyesi, çalışma süresi, en sık yapılan hatalar.
+### 🗓️ Günlük programın
 
-## Kurulum (Windows)
+Uygulamayı açınca günün hazır: kelime tekrarı → en zayıf konundan ders → dinleme + okuma → konuşma. **Devam et**'e basınca seni sıradaki bloğa götürür. Halka çalıştıkça dolar; seri her gün geri gelmeni sağlar (günde 10 dakika ya da bir blok seriyi korur).
 
-1. [Releases](../../releases) sayfasından `Learngu-Setup-x.y.z.exe` dosyasını indir ve çalıştır.
-2. İlk açılışta kurulum ekranında **ana dilini** seç (açıklamalar ve çeviriler bu dilde gelir). Ekran kartın incelenir ve uygun yapay zekâ modeli önerilir:
+### 🗣️ Konuşma koçu
+
+<p align="center"><img src="docs/images/tr-speak.png" alt="Konuşma senaryoları" width="49%" /> <img src="docs/images/tr-chat.png" alt="Düzeltmeli bir konuşma" width="49%" /></p>
+
+Beş grupta **52 gerçek hayat senaryosu**: günlük hayat, seyahat, yurt dışında yaşam, iş ve sosyal. Koç rolü üstlenir (mülakatçı, barista, ev sahibi, takım arkadaşı, doktor…) ve **her mesajını düzeltir**: yanlış ifade, doğrusu, ana dilinde kısa açıklama ve daha doğal söyleyiş. Yeni kelimeler doğrudan kartlarına gider. Takıldın mı? **"Ne diyeceğimi bilmiyorum"** sorunun ana dilindeki karşılığını ve basitten ileriye 3 örnek cevap gösterir. Kendi dilinde yazarsan koç bunun İngilizcesini gösterir.
+
+### 📖 Günlük ders
+
+<p align="center"><img src="docs/images/tr-lesson.png" alt="Günlük ders" width="720" /></p>
+
+Her gün en çok hata yaptığın konudan (Present Perfect, edatlar, artikeller…) ya da senin seçtiğin konudan bir ders hazırlanır: ana dilinde kısa anlatım, sesli dinleyebileceğin 5 örnek cümle ve 10 alıştırma (çoktan seçmeli, boşluk doldurma, çeviri). Farklı ama doğru cevap kabul edilir; yanlış cevaba senin yazdığına göre açıklama gelir. Üretilen sorular otomatik kalite kontrolünden geçer; nadiren hatalı bir soru çıkarsa **"Bu soru hatalı"** ile işaretlersin.
+
+### 🎧 Dinleme + okuma
+
+<p align="center"><img src="docs/images/tr-read.png" alt="Dinleme ve okuma" width="720" /></p>
+
+Seçtiğin konuda, seviyene uygun kısa bir metin. Önce **metni görmeden dinler** ve dinleme sorularını cevaplarsın; sonra metin açılır ve okursun (yavaş, normal ya da hızlı). 7 anlama sorusu var; metnin önemli kelimelerini tek dokunuşla kartlarına ekleyebilirsin.
+
+### ✨ Her yerde seç: dinle, çevir, karta ekle
+
+<p align="center"><img src="docs/images/tr-translate.png" alt="Metni seçip çevirmek" width="720" /></p>
+
+Uygulamadaki herhangi bir İngilizce metni seç. **🔊** yalnızca o kısmı okur; **dil düğmesi** (TR, ES, DE…) onu bulunduğu cümleye göre ana diline çevirir, deyim ve phrasal verb'lerde kısa bir not ekler. **+ Kartlara ekle** ile tekrar listene girer.
+
+### ⌨️ Kelime kartları: çevir ya da yaz
+
+<p align="center"><img src="docs/images/tr-typing.png" alt="Yazarak modu: kelimeyi yaz" width="49%" /> <img src="docs/images/tr-dictation.png" alt="Yazarak modu: duyduğun cümleyi yaz" width="49%" /></p>
+
+Kelimeler **aralıklı tekrar (FSRS)** ile, tam unutmak üzereyken geri gelir. Nasıl çalışacağını sen seçersin:
+
+- **🃏 Kartla:** kelimeyi gör, anlamını hatırla, kendini puanla (Tekrar · Zor · İyi · Kolay).
+- **⌨️ Yazarak:** anlamı (somut kelimelerde bir de emoji) görür, İngilizcesini yazarsın. Yanlışsa bir kez doğru yazarsın. Sonra örnek cümle okunur ve **duyduğunu yazarsın**; altında çevirisi durur. Puanı uygulama önerir, *recieve* gibi yazım hataların kaydedilir.
+
+### 📚 Kelimelerim
+
+<p align="center"><img src="docs/images/tr-words.png" alt="Kelimelerim listesi" width="720" /></p>
+
+Topladığın bütün kelimeler: emojisi, anlamı, örnek cümlesi ve çevirisiyle. Ara, süz (yeni, öğreniliyor, öğrenildi, sık unutulan), sırala; istediklerini seçip **Şimdi tekrar et** ile hemen çalış. Anlamı ya da örneği de düzeltebilirsin.
+
+### 📈 Seviye testi ve ilerleme
+
+<p align="center"><img src="docs/images/tr-progress.png" alt="İlerleme ekranı" width="720" /></p>
+
+20–25 dakikalık seviye testi (30 çoktan seçmeli soru ve 3 konuşma sorusu) CEFR seviyeni (A1–C1) ve zayıf konularını bulur. İlerleme ekranı B2'ye giden yolunu, çalışma süreni, son 7 günü ve en sık hata türlerini gösterir.
+
+### 🌍 Senin dilin, senin bilgisayarın
+
+<p align="center"><img src="docs/images/tr-setup.png" alt="Kurulum: ana dil ve yapay zekâ modeli" width="720" /></p>
+
+İlk açılışta ana dilini ve yapay zekâ modelini seçersin. Uygulama ekran kartını inceleyip **Qwen3 8B** ya da **4B** önerir; model bir kez indirilir, sonra her şey internetsiz çalışır. İstersen kendi `.gguf` modelini ya da bir Claude API anahtarını da kullanabilirsin.
+
+## 🧭 Nasıl kullanılır
+
+1. **Kur.** [Releases](../../releases/latest) sayfasından `Learngu-Setup-x.y.z.exe`'yi indir ve çalıştır. Uygulama henüz imzalı olmadığı için Windows "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi → Yine de çalıştır**.
+2. **İlk açılış.** Ana dilini seç (sonra Ayarlar'dan değiştirebilirsin) ve önerilen modelin inmesine izin ver:
    - **Qwen3 8B** (~5 GB): en iyi kalite, 8 GB+ ekran kartı belleği önerilir.
    - **Qwen3 4B** (~2,5 GB): daha hafif; zayıf ekran kartı ya da ekran kartsız bilgisayar için. Açıklamaları belirgin şekilde daha zayıf.
-   - İstersen kendi `.gguf` modelini ya da ücretli **Claude API** anahtarını kullanabilirsin.
-3. Model bir kez indirilir; sonra uygulama internetsiz çalışır.
+3. **Seviyeni bul.** Seviye testini yap (ya da atlayıp A2'den başla). Bilmediğin soruda tahmin etme, **"Bilmiyorum"**a bas: sonuç daha doğru çıkar.
+4. **Her gün çalış.** Bugün ekranında **Devam et**'e bas: kelime tekrarı → ders → dinleme + okuma → konuşma. Süre, ekranda aktif olduğun sürece kendiliğinden sayılır.
+5. **Kelime kartları.** Kartla: **Boşluk** anlamı gösterir, **1–4** puanlar. Yazarak: yazdıkça kutular dolar, **Enter** önerilen puanı seçer. **📚 Kelimelerim**'den kelimelerini arayabilir, istediğini tekrar çalışabilirsin.
+6. **Konuşma.** Bir senaryo seç (yeni başlıyorsan A1+ ile başla), İngilizce cevap ver, düzeltmeleri oku ve doğal halini sesli tekrar et.
+7. **Uygulamanın her yerinde** bilmediğin bir kelimeyi seç: dinle, çevir, karta ekle.
 
-> Windows, imzasız uygulamalar için "Windows bilgisayarınızı korudu" uyarısı gösterebilir: **Ek bilgi → Yine de çalıştır**.
+**İpuçları:** her gün biraz, haftada bir çok çalışmaktan iyidir (7 × 30 dakika > bir günde 3 saat). Düzeltmeleri sesli tekrar et. Hata yapmaktan korkma: her hata yarının dersinin parçası olur.
 
-### Sistem gereksinimleri
+📘 Her ekranın anlatıldığı tam kılavuz: [Türkçe (PDF)](docs/Learngu-Kullanim-Kilavuzu.pdf) · [English (PDF)](docs/Learngu-User-Guide.pdf)
+
+## Sistem gereksinimleri
 
 | | En az | Önerilen |
 |---|---|---|
@@ -67,7 +128,7 @@ Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, 
 Gerekenler: [Node.js 24](https://nodejs.org), Git.
 
 ```powershell
-git clone https://github.com/<kullanici>/learngu.git
+git clone https://github.com/berke-turk/learngu.git
 cd learngu
 npm install
 copy .env.example .env.local
@@ -87,7 +148,7 @@ Tarayıcıda `http://127.0.0.1:3000` adresini aç. `.env.local` içinde `LOCAL_M
 
 Telefondan kullanmak için: [TELEFON.md](TELEFON.md).
 
-### Teknik yapı
+## Teknik yapı
 
 - **Uygulama:** Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui
 - **Veritabanı:** SQLite + Prisma 7

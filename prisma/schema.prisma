@@ -60,6 +60,10 @@ model Card {
   front         String // kelime / ifade
   back          String // Türkçe anlam
   example       String    @default("")
+  /// Örnek cümlenin ana dildeki çevirisi ("Tr" eki tarihsel); null henüz üretilmedi, "" örnek yok
+  exampleTr     String?
+  /// Somut kelimeler için tek emoji (🌸); "" uygun emoji yok; null henüz sorulmadı ("Yazarak çalış" modu)
+  emoji         String?
   source        String // speaking | lesson | reading | manual
   // FSRS
   due           DateTime  @default(now())

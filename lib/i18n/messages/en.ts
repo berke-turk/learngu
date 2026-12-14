@@ -2,9 +2,14 @@
  * English UI messages. This file defines the shape of every UI language (see tr.ts).
  * To add a UI language: copy this file to <code>.ts, translate the values, register it in lib/i18n/index.ts.
  */
+/** "1 card" / "2 cards" */
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
 export const en = {
   common: {
     loading: "Loading…",
+    // Yüzde işareti dile göre önde ya da sonda: "50%" / "%50"
+    percent: (n: number) => `${n}%`,
     cancel: "Cancel",
     retry: "Try again",
     start: "Start →",
@@ -25,6 +30,7 @@ export const en = {
     description: "Your personal AI English tutor",
     today: "Today",
     cards: "Cards",
+    words: "My words",
     lesson: "Lesson",
     read: "Listening + reading",
     speak: "Conversation",
@@ -84,7 +90,7 @@ export const en = {
   today: {
     greeting: (hour: number): string =>
       hour < 6 ? "Good night" : hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening",
-    longestStreak: (n: number) => `Longest streak: ${n} days`,
+    longestStreak: (n: number) => `Longest streak: ${n} ${n === 1 ? "day" : "days"}`,
     streakDays: (n: number) => `${n} ${n === 1 ? "day" : "days"}`,
     minutesLeft: (n: number, keepStreak: boolean) => `${n} min left today${keepStreak ? " · keep your streak!" : ""}`,
     allDone: "Today's plan is done 🎉",
@@ -164,12 +170,12 @@ export const en = {
     totalStudy: "Total study",
     thisWeek: (v: string) => `this week ${v}`,
     learnedWords: "Words learned",
-    ofCards: (n: number) => `of ${n} cards`,
+    ofCards: (n: number) => `of ${plural(n, "card", "cards")}`,
     lessons: "Lessons",
     avg: (v: string) => `avg. ${v}/10`,
     none: "none yet",
     footer: (conv: number, learning: number, fresh: number) =>
-      `${conv} conversations · ${learning} cards being learned · ${fresh} new cards waiting`,
+      `${plural(conv, "conversation", "conversations")} · ${plural(learning, "card", "cards")} being learned · ${plural(fresh, "new card", "new cards")} waiting`,
     yourLevel: "Your level",
     toGoal: (goal: string, pct: number) => `${pct}% to the ${goal} goal`,
     goalReached: "You reached the B2 goal! Next: C1.",
@@ -184,7 +190,7 @@ export const en = {
     topMistakes: "Top 5 mistake types",
     noMistakes: "No mistakes recorded yet. Corrections from conversations, lessons and the placement test are collected here.",
     mistakeCount: (label: string, n: number) => `${label}: ${n} ${n === 1 ? "mistake" : "mistakes"}`,
-    mistakesTotalBefore: (n: number) => `${n} mistakes recorded in total. Your weakest topic is covered every day in the `,
+    mistakesTotalBefore: (n: number) => `${plural(n, "mistake", "mistakes")} recorded in total. Your weakest topic is covered every day in the `,
     dailyLesson: "daily lesson",
     mistakesTotalAfter: ".",
   },
@@ -220,6 +226,61 @@ export const en = {
     aiFills: "The AI fills in the meaning in your language and an example sentence.",
     stopReading: "Stop reading",
     readAloud: "Read aloud",
+    typing: {
+      modeLabel: "Study mode",
+      modeFlip: "Flashcards",
+      modeTyping: "Type it",
+      typeWord: "Type the English word",
+      letters: (n: number) => plural(n, "letter", "letters"),
+      inputLabel: "Your answer",
+      listen: "Listen (counts as a hint)",
+      hintLetter: "Next letter",
+      dontKnow: "I don't know",
+      check: "Check",
+      correct: "Correct!",
+      notQuite: "Not quite. Type it correctly once:",
+      wordIs: "The word is:",
+      youWrote: "You wrote: ",
+      synonym: "My answer is also correct",
+      sentenceTitle: "Now type the sentence you hear",
+      listenAgain: "Listen again",
+      slow: "Slow",
+      skipSentence: "Skip the sentence",
+      rateTitle: "How did it go?",
+      suggested: "suggested",
+      rateKeys: "Enter: suggested · 1–4: choose",
+      continueKey: "Continue (Enter)",
+      spellingNote: (w: string) => `Correct spelling: ${w}`,
+      enriching: (n: number) => `Preparing pictures and translations for ${plural(n, "card", "cards")}…`,
+    },
+    list: {
+      open: (n: number) => `📚 My words (${n})`,
+      back: "← Back to studying",
+      search: "Search words or meanings",
+      filters: { all: "All", new: "New", learning: "Learning", learned: "Learned", hard: "Often forgotten" } as Record<
+        string,
+        string
+      >,
+      sortLabel: "Sort",
+      sorts: { recent: "Recently added", due: "Next review", lapses: "Most forgotten", alpha: "A–Z" } as Record<string, string>,
+      states: { 0: "New", 1: "Learning", 2: "Learned", 3: "Relearning" } as Record<number, string>,
+      dueNow: "due now",
+      next: (when: string) => `next review ${when}`,
+      forgotten: (n: number) => `forgotten ${n}×`,
+      selectShown: "Select all shown",
+      clearSelection: "Clear",
+      selected: (n: number) => `${n} selected`,
+      practice: (n: number) => `Practice now (${n})`,
+      practiceOne: "Practice now",
+      newAlready: "New cards are already in your queue (up to 30 new cards a day).",
+      edit: "Edit",
+      save: "Save",
+      meaning: "Meaning",
+      example: "Example sentence",
+      exampleTr: "Translation",
+      noMatch: "No words match.",
+      none: "You have no cards yet.",
+    },
   },
   lesson: {
     title: "Daily lesson",

@@ -63,13 +63,17 @@ export function useSpeechSynthesis(voice?: string) {
   }, [stop]);
 
   const speak = useCallback(
-    /** voiceOverride: bu okuma için farklı bir Kokoro sesi (ör. seçili metnin bulunduğu sohbetin sesi). */
-    async (text: string, voiceOverride?: string) => {
+    /**
+     * voiceOverride: bu okuma için farklı bir Kokoro sesi (ör. seçili metnin bulunduğu sohbetin sesi).
+     * speedOverride: yalnızca bu okuma için hız (ör. "yavaş dinle"); kayıtlı hız ayarı değişmez.
+     */
+    async (text: string, voiceOverride?: string, speedOverride?: number) => {
       const v = voiceOverride ?? voice;
+      const speed = speedOverride ?? rate;
       stop();
       window.dispatchEvent(new CustomEvent(STOP_OTHERS, { detail: idRef.current }));
       setSpeakingText(text);
-      const key = `${v}|${rate}|${text}`;
+      const key = `${v}|${speed}|${text}`;
       try {
         let url = urlCache.current.get(key);
         if (!url) {
@@ -79,7 +83,7 @@ export function useSpeechSynthesis(voice?: string) {
           const res = await fetch("/api/tts", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text, voice: v, speed: rate }),
+            body: JSON.stringify({ text, voice: v, speed }),
             signal: controller.signal,
           });
           if (!res.ok) throw new Error(`TTS ${res.status}`);

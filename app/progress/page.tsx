@@ -36,6 +36,7 @@ async function Progress() {
       <LevelCard
         level={p.level}
         progress={p.levelProgress}
+        percent={m.common.percent}
         nextLevel={p.nextLevel}
         placementDate={
           p.placementDate
@@ -71,12 +72,14 @@ function LevelCard({
   nextLevel,
   placementDate,
   t,
+  percent,
 }: {
   level: string;
   progress: number;
   nextLevel: string | null;
   placementDate: string | null;
   t: Messages["progress"];
+  percent: (n: number) => string;
 }) {
   const idx = LEVELS.indexOf(level);
   const goalIdx = LEVELS.indexOf(GOAL);
@@ -94,7 +97,7 @@ function LevelCard({
           </div>
           {nextLevel && (
             <p className="text-right text-sm">
-              {level} → {nextLevel}: <strong>%{progress}</strong>
+              {level} → {nextLevel}: <strong>{percent(progress)}</strong>
             </p>
           )}
         </div>

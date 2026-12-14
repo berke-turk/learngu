@@ -8,8 +8,17 @@
 
 <p align="center">
   An AI English tutor that <b>runs on your own computer</b>, with explanations in your native language.<br/>
-  Free · works offline · your data stays with you
+  Free · works offline · open source · your data stays with you
 </p>
+
+<p align="center">
+  <a href="../../releases/latest"><b>⬇️ Download for Windows</b></a> ·
+  <a href="#-take-a-tour">Tour</a> ·
+  <a href="#-how-to-use-it">How to use it</a> ·
+  <a href="docs/Learngu-User-Guide.pdf">User guide (PDF)</a>
+</p>
+
+<p align="center"><img src="docs/images/en-today.png" alt="Learngu Today screen" width="720" /></p>
 
 ---
 
@@ -17,28 +26,80 @@ Every day Learngu builds a personal study plan for you: vocabulary review, a gra
 
 The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account, no subscription and no cloud server.
 
-## Features
+## 👀 Take a tour
 
-- **Today screen:** your daily plan, streak, progress and the next block.
-- **Word cards:** FSRS spaced repetition. Each card has the meaning in your native language, an example sentence and audio.
-- **Lessons:** an explanation of your weakest topic in your native language, examples and 10 exercises. Generated questions go through automatic quality checks (broken blanks, ambiguous options and duplicate questions are caught and rewritten). Feedback on wrong answers is based on what you actually wrote.
-- **Listening + reading:** a text at your level. First you listen without seeing it, then you read it; 7 comprehension questions and key words you can add to your cards.
-- **Conversation coach:** 52 scenarios such as a job interview, a standup, a code review, renting a flat or seeing a doctor. Every message you send gets corrections and a more natural way to say it.
-- **Select anywhere → listen / translate / add to cards:** select any English word or phrase.
-- **Placement test and progress screen:** CEFR level, study time, your most common mistakes.
+### 🗓️ Your daily plan
 
-## Installation (Windows)
+Open the app and your day is ready: word review → a lesson on your weakest topic → listening + reading → conversation. Press **Continue** and the app takes you to the next block. The ring fills up as you study, and the streak keeps you coming back (10 minutes or one block a day is enough to keep it).
 
-1. Download `Learngu-Setup-x.y.z.exe` from the [Releases](../../releases) page and run it.
-2. On first launch, pick **your native language** on the setup screen (explanations and translations will be in this language). The app checks your graphics card and suggests a suitable AI model:
+### 🗣️ Conversation coach
+
+<p align="center"><img src="docs/images/en-speak.png" alt="Conversation scenarios" width="49%" /> <img src="docs/images/en-chat.png" alt="A conversation with corrections" width="49%" /></p>
+
+**52 real-life scenarios** in five groups: daily life, travel, living abroad, work and social. The coach plays the role (an interviewer, a barista, a landlord, a teammate, a doctor…) and **corrects every message you send**: what was wrong, the right form, a short explanation in your language and a more natural way to say it. New words go straight to your cards. Stuck? **"I don't know what to say"** shows the question in your language and three sample answers, from simple to advanced. If you write in your own language, the coach shows you how to say it in English.
+
+### 📖 Daily lesson
+
+<p align="center"><img src="docs/images/en-lesson.png" alt="A daily lesson" width="720" /></p>
+
+Every day a lesson is prepared on the topic where you make the most mistakes (Present Perfect, prepositions, articles…), or on a topic you choose: a short explanation in your language, 5 example sentences you can listen to and 10 exercises (multiple choice, fill in the gap, translation). A different but correct answer is accepted; a wrong one gets an explanation based on what you actually wrote. Generated questions go through automatic quality checks, and you can flag the rare broken one with **"This question is wrong"**.
+
+### 🎧 Listening + reading
+
+<p align="center"><img src="docs/images/en-read.png" alt="Listening and reading" width="720" /></p>
+
+A short text at your level, on a topic you pick. First you **listen without seeing it** and answer the listening questions; then the text opens and you read it, at slow, normal or fast speed. 7 comprehension questions, and the key words of the text can go to your cards in one tap.
+
+### ✨ Select anywhere: listen, translate, add to cards
+
+<p align="center"><img src="docs/images/en-translate.png" alt="Select text to translate it" width="720" /></p>
+
+Select any English text in the app. **🔊** reads just that part aloud; the **language button** translates it into your language based on the sentence it is in, with a short note for idioms and phrasal verbs. **+ Add to cards** puts it in your review list.
+
+### ⌨️ Word cards: flip them or type them
+
+<p align="center"><img src="docs/images/en-typing.png" alt="Type it mode: type the word" width="49%" /> <img src="docs/images/en-dictation.png" alt="Type it mode: type the sentence you hear" width="49%" /></p>
+
+Words come back with **spaced repetition (FSRS)**: just before you would forget them. Choose how to study:
+
+- **🃏 Flashcards:** see the word, recall its meaning, rate yourself (Again · Hard · Good · Easy).
+- **⌨️ Type it:** see the meaning (and an emoji for concrete words) and type the English word. If it is wrong, you type it correctly once. Then the example sentence is read aloud and you **type what you hear**, with its translation underneath. The app suggests a rating, and spelling slips like *recieve* are saved as mistakes.
+
+### 📚 My words
+
+<p align="center"><img src="docs/images/en-words.png" alt="My words list" width="720" /></p>
+
+Every word you have collected, with its emoji, meaning, example sentence and translation. Search, filter (new, learning, learned, often forgotten), sort, select any words and press **Practice now** to study them right away. You can also fix a meaning or an example.
+
+### 📈 Placement test and progress
+
+<p align="center"><img src="docs/images/en-progress.png" alt="Progress screen" width="720" /></p>
+
+A 20–25 minute placement test (30 multiple-choice questions and 3 speaking questions) finds your CEFR level (A1–C1) and your weak topics. The progress screen shows your level path to B2, study time, the last 7 days and your most common mistake types.
+
+### 🌍 Your language, your computer
+
+<p align="center"><img src="docs/images/en-setup.png" alt="Setup: native language and AI model" width="720" /></p>
+
+On first launch you pick your native language and an AI model. The app checks your graphics card and recommends **Qwen3 8B** or **4B**; it is downloaded once and then everything works offline. You can also use your own `.gguf` model or a Claude API key.
+
+## 🧭 How to use it
+
+1. **Install.** Download `Learngu-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it. Windows may show "Windows protected your PC" because the app is not code-signed yet: click **More info → Run anyway**.
+2. **First launch.** Pick your native language (you can change it later in Settings), then let the app download the recommended model:
    - **Qwen3 8B** (~5 GB): best quality; 8 GB+ of graphics memory recommended.
    - **Qwen3 4B** (~2.5 GB): lighter, for weak graphics cards or computers without one. Its explanations are noticeably weaker.
-   - You can also use your own `.gguf` model or a paid **Claude API** key.
-3. The model is downloaded once; after that the app works offline.
+3. **Find your level.** Take the placement test (or skip it and start at A2). Press **"I don't know"** instead of guessing: the result is more accurate.
+4. **Study every day.** On the Today screen press **Continue**: word review → lesson → listening + reading → conversation. Time is counted automatically while you are active.
+5. **Word cards.** Flashcards: **Space** shows the meaning, **1–4** rate it. Type it: boxes fill as you type, **Enter** accepts the suggested rating. Open **📚 My words** to search your words or practice any of them again.
+6. **Conversation.** Pick a scenario (start with A1+ if you are a beginner), answer in English, read the corrections and repeat the natural version out loud.
+7. **Anywhere in the app,** select a word you don't know: listen to it, translate it, add it to your cards.
 
-> Windows may show a "Windows protected your PC" warning for unsigned apps: click **More info → Run anyway**.
+**Tips:** a little every day beats a lot once a week (7 × 30 minutes > 3 hours in one day). Repeat corrections out loud. Don't be afraid of mistakes: each one becomes part of tomorrow's lesson.
 
-### System requirements
+📘 The full user guide with every screen explained: [English (PDF)](docs/Learngu-User-Guide.pdf) · [Türkçe (PDF)](docs/Learngu-Kullanim-Kilavuzu.pdf)
+
+## System requirements
 
 | | Minimum | Recommended |
 |---|---|---|
@@ -67,7 +128,7 @@ The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account,
 Requirements: [Node.js 24](https://nodejs.org), Git.
 
 ```powershell
-git clone https://github.com/<user>/learngu.git
+git clone https://github.com/berke-turk/learngu.git
 cd learngu
 npm install
 copy .env.example .env.local
@@ -87,7 +148,7 @@ Open `http://127.0.0.1:3000` in your browser. If `LOCAL_MODEL_PATH` in `.env.loc
 
 To use it from your phone: [TELEFON.md](TELEFON.md) (in Turkish).
 
-### Tech stack
+## Tech stack
 
 - **App:** Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui
 - **Database:** SQLite + Prisma 7
