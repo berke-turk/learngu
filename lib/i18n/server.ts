@@ -2,14 +2,14 @@ import "server-only";
 import { headers } from "next/headers";
 import { connection } from "next/server";
 import { cache } from "react";
-import { getProfile } from "@/lib/db";
+import { getActiveProfile } from "@/lib/profile";
 import { messagesFor, uiLocale, type Locale, type Messages } from "@/lib/i18n";
 import { getLanguage, guessLanguage, type Language } from "@/lib/languages";
 
 /** Kaydedilmiş ana dil (yoksa null: kurulum ekranı sorar). */
 export const getSavedNativeLanguage = cache(async (): Promise<string | null> => {
-  const profile = await getProfile();
-  return profile.nativeLanguage ?? null;
+  const profile = await getActiveProfile();
+  return profile?.nativeLanguage ?? null;
 });
 
 /** Ana dil; henüz seçilmediyse tarayıcı dilinden tahmin, o da yoksa Türkçe. */
@@ -33,8 +33,8 @@ export async function getT() {
  * Prompt üreticileri bunu kullanır.
  */
 export async function getNativeLanguageForAI(): Promise<Language> {
-  const profile = await getProfile();
-  return getLanguage(profile.nativeLanguage);
+  const profile = await getActiveProfile();
+  return getLanguage(profile?.nativeLanguage);
 }
 
 /** Sayfa başlığı kullanıcının dilinde: export async function generateMetadata() { return pageMetadata("progress"); } */

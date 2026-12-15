@@ -2,16 +2,25 @@ import { connection } from "next/server";
 import { startConversation, toDTO } from "@/lib/coach";
 import { errorResponse } from "@/lib/api-error";
 import { db } from "@/lib/db";
+import { getProfileId } from "@/lib/profile";
 
 // Son sohbetler (hiç mesaj yazılmamış olanlar hariç)
 export async function GET() {
   await connection();
-  const conversations = await db.conversation.findMany({ orderBy: { updatedAt: "desc" }, take: 50 });
-  const started = conversations
-    .map(toDTO)
-    .filter((c) => c.messages.some((m) => m.role === "user"))
-    .slice(0, 20);
-  return Response.json(started);
+  try {
+    const conversations = await db.conversation.findMany({
+      where: { profileId: await getProfileId() },
+      orderBy: { updatedAt: "desc" },
+      take: 50,
+    });
+    const started = conversations
+      .map(toDTO)
+      .filter((c) => c.messages.some((m) => m.role === "user"))
+      .slice(0, 20);
+    return Response.json(started);
+  } catch (err) {
+    return errorResponse(err);
+  }
 }
 
 // Yeni sohbet: { scenario }

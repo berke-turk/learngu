@@ -4,7 +4,8 @@
 // Plan: docs/yol-haritasi/09-yazarak-kelime.md · karşılaştırma kuralları: lib/typing.ts
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useT } from "@/components/i18n-provider";
+import { useFillLang, useT } from "@/components/i18n-provider";
+import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Button } from "@/components/ui/button";
 import type { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import type { CardDTO } from "@/lib/card-types";
@@ -52,6 +53,7 @@ export function TypingCard({
 }) {
   const m = useT().cards;
   const t = m.typing;
+  const L = useFillLang();
   const word = card.front;
   const letters = useMemo(() => [...word], [word]);
   const cloze = useMemo(() => clozeSentence(card.example, word), [card.example, word]);
@@ -66,6 +68,7 @@ export function TypingCard({
   const [firstMs, setFirstMs] = useState(0);
 
   const inputRef = useRef<HTMLInputElement>(null);
+  const keys = useTargetInput();
   const startRef = useRef(0);
   useEffect(() => {
     startRef.current = performance.now();
@@ -210,7 +213,7 @@ export function TypingCard({
           </span>
         )}
         <p className="text-2xl font-semibold">{card.back}</p>
-        {phase === "word" && <p className="text-muted-foreground text-sm">{t.typeWord}</p>}
+        {phase === "word" && <p className="text-muted-foreground text-sm">{L(t.typeWord)}</p>}
       </div>
 
       {/* Kelime kutuları; görünmez giriş alanı üstlerinde (dokununca klavye açılır) */}
@@ -227,7 +230,11 @@ export function TypingCard({
           <input
             ref={inputRef}
             value={typed}
-            onChange={(e) => (phase === "word" ? onWordInput(e.target.value) : onFixInput(e.target.value))}
+            onChange={(e) => {
+              const v = keys.transform(e.target.value);
+              if (phase === "word") onWordInput(v);
+              else onFixInput(v);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter" && phase === "word" && typed.trim()) {
                 e.preventDefault();
@@ -240,6 +247,8 @@ export function TypingCard({
           />
         )}
       </div>
+
+      {(phase === "word" || phase === "fix") && <TargetKeys inputRef={inputRef} input={keys} />}
 
       {phase === "word" && (
         <>
@@ -292,11 +301,12 @@ export function TypingCard({
           target={cloze}
           typed={typed}
           inputRef={inputRef}
-          onInput={onSentenceInput}
+          onInput={(v) => onSentenceInput(keys.transform(v))}
           tts={tts}
           onSkip={() => setPhase("rate")}
         />
       )}
+      {phase === "sentence" && <TargetKeys inputRef={inputRef} input={keys} />}
 
       {phase === "rate" && (
         <>
@@ -373,8 +383,12 @@ function LetterBoxes({
                   "flex h-12 w-9 items-center justify-center rounded-md border-b-4 font-mono text-2xl transition-colors sm:w-10",
                   "bg-muted/50 border-muted-foreground/30",
                   i === caret && "border-primary",
-                  !blind && state === "correct" && "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
-                  !blind && state === "wrong" && "border-red-500 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
+                  !blind &&
+                    state === "correct" &&
+                    "border-green-500 bg-green-50 text-green-800 dark:bg-green-950 dark:text-green-300",
+                  !blind &&
+                    state === "wrong" &&
+                    "border-red-500 bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300",
                 )}
               >
                 {ch ?? (ghost ? <span className="text-muted-foreground/40">{ghost[i]}</span> : "")}
@@ -419,7 +433,10 @@ function Sentence({
     <div className="flex w-full flex-col items-center gap-3">
       <p className="text-sm font-medium">{t.sentenceTitle}</p>
       <div className="relative w-full">
-        <p className="bg-muted/40 rounded-lg px-4 py-3 text-left font-mono text-lg leading-relaxed break-words" aria-hidden>
+        <p
+          className="bg-muted/40 rounded-lg px-4 py-3 text-left font-mono text-lg leading-relaxed break-words"
+          aria-hidden
+        >
           {chars.map((c, i) => {
             const hidden = i >= hiddenFrom && i < hiddenTo && i >= typedLen;
             return (

@@ -23,11 +23,60 @@ export const MISTAKE_TYPES = {
   register: "Formality / tone",
   spelling: "Spelling",
   other: "Other",
+  // Fransızca (hedef dil "fr"); adlar promptlarda İngilizce
+  fr_gender: "Gender (le/la, un/une)",
+  fr_articles: "Articles and partitives (le/un/du/de)",
+  fr_agreement: "Agreement (adjectives, past participles)",
+  fr_passe_compose: "Passé composé (avoir/être)",
+  fr_imparfait: "Imparfait vs passé composé",
+  fr_verb_tenses: "Verb forms and tenses",
+  fr_subjunctive: "Subjunctive",
+  fr_conditional: "Conditional and si-clauses",
+  fr_prepositions: "Prepositions (à/de/en/dans)",
+  fr_pronouns: "Object pronouns (le/lui/y/en)",
+  fr_negation: "Negation (ne ... pas)",
+  fr_questions: "Question forms",
+  fr_word_order: "Word order",
+  // Rusça (hedef dil "ru")
+  ru_cases: "Cases (падежи)",
+  ru_gender: "Gender (он/она/оно)",
+  ru_agreement: "Agreement (adjective, noun, verb)",
+  ru_aspect: "Verb aspect (делать/сделать)",
+  ru_verb_forms: "Verb conjugation and tenses",
+  ru_motion: "Verbs of motion (идти/ходить)",
+  ru_prepositions: "Prepositions (в/на, к/у)",
+  ru_pronouns: "Pronouns (его/ему, свой)",
+  ru_numbers: "Numbers and the case after them",
+  ru_negation: "Negation (не/нет)",
+  ru_word_order: "Word order",
 } as const;
 
 export type MistakeType = keyof typeof MISTAKE_TYPES;
 
 export const MISTAKE_TYPE_KEYS = Object.keys(MISTAKE_TYPES) as [MistakeType, ...MistakeType[]];
+
+/** Her hedef dilin kullandığı hata türleri (model yalnızca bunlardan seçer). */
+export const MISTAKE_TYPES_BY_TARGET: Record<string, readonly MistakeType[]> = {
+  en: [
+    "present_perfect", "past_simple", "verb_tenses", "subject_verb_agreement", "articles", "prepositions",
+    "word_order", "questions", "modals", "conditionals", "plurals_countables", "pronouns", "gerund_infinitive",
+    "vocabulary", "collocations", "register", "spelling", "other",
+  ],
+  fr: [
+    "fr_gender", "fr_articles", "fr_agreement", "fr_passe_compose", "fr_imparfait", "fr_verb_tenses", "fr_subjunctive",
+    "fr_conditional", "fr_prepositions", "fr_pronouns", "fr_negation", "fr_questions", "fr_word_order",
+    "vocabulary", "collocations", "register", "spelling", "other",
+  ],
+  ru: [
+    "ru_cases", "ru_gender", "ru_agreement", "ru_aspect", "ru_verb_forms", "ru_motion", "ru_prepositions",
+    "ru_pronouns", "ru_numbers", "ru_negation", "ru_word_order",
+    "vocabulary", "collocations", "register", "spelling", "other",
+  ],
+};
+
+export function mistakeTypesFor(target: string): [MistakeType, ...MistakeType[]] {
+  return (MISTAKE_TYPES_BY_TARGET[target] ?? MISTAKE_TYPES_BY_TARGET.en) as [MistakeType, ...MistakeType[]];
+}
 
 /** Hata türünün adı: arayüzde kullanıcının dilinde, promptlarda İngilizce ("en"). */
 export function mistakeLabel(type: string, locale: Locale): string {

@@ -1,11 +1,12 @@
 import { z } from "zod";
 import type { Language } from "@/lib/languages";
 import { examplesNote, nativeLanguageRule, scriptRule } from "@/lib/prompts/lang";
+import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
 
 /** Dinleme + okuma metni üretici (PLAN.md "Günlük program" 3, v2 "Dinleme + okuma modülü"). */
 export const ReadingQuestionSchema = z.object({
   part: z.enum(["listening", "reading"]),
-  question: z.string().describe("A simple English question about the text."),
+  question: z.string().describe("A simple question about the text, in the language of the text."),
   options: z.array(z.string()).min(2).max(3).describe("2 or 3 short options; exactly one is correct."),
   answer: z.string().describe("The correct option, copied exactly."),
   explanationTr: z
@@ -14,7 +15,7 @@ export const ReadingQuestionSchema = z.object({
 });
 
 export const ReadingSchema = z.object({
-  titleEn: z.string().describe("Short English title."),
+  titleEn: z.string().describe("Short title in the language of the text."),
   titleTr: z.string().describe("The title in the learner's native language."),
   paragraphs: z.array(z.string()).min(2).max(4).describe("The text, 2-4 paragraphs."),
   questions: z.array(ReadingQuestionSchema).length(7),
@@ -49,29 +50,34 @@ const LEVEL_GUIDE: Record<string, { words: string; style: string }> = {
   C1: { words: "300-380", style: "Rich, natural English like a quality newspaper." },
 };
 
-export function levelGuide(level: string) {
-  return LEVEL_GUIDE[level] ?? LEVEL_GUIDE.B1;
+export function levelGuide(level: string, t?: TargetPack) {
+  const guide = t?.reading.levels ?? LEVEL_GUIDE;
+  return guide[level] ?? guide.B1;
 }
 
-export function buildReadingPrompt(opts: { level: string; topicHint: string; avoidTitles: string[]; lang: Language }) {
-  const g = levelGuide(opts.level);
+export function buildReadingPrompt(opts: { level: string; topicHint: string; avoidTitles: string[]; lang: Language; target: TargetPack }) {
+  const t = opts.target;
+  const T = t.name;
+  const g = levelGuide(opts.level, t);
   const L = opts.lang.name;
-  const system = `You write short listening and reading texts for a ${L}-speaking learner of English (level ${opts.level}, goal B2).
+  const [tTrue, tFalse] = t.reading.trueFalse;
+  const system = `You write short listening and reading texts for a ${L}-speaking learner of ${T} (level ${opts.level}, goal B2).
+The whole text, its title ("titleEn"), every question and every option are in ${T}.
 The text is first LISTENED to (read aloud by a voice engine) and then READ. Write it like a real short article, story or blog post — interesting, with concrete details (names, places, numbers, times) that questions can ask about.
 
 Return ONE JSON object:
-- "titleEn": short English title. "titleTr": the title in ${L}.
+- "titleEn": short ${T} title. "titleTr": the title in ${L}.
 - "paragraphs": 2-4 paragraphs, ${g.words} words in total. ${g.style} No lists, no markdown, no emojis, no headings inside the text.
 - "questions": exactly 7 multiple-choice questions, in this order:
   - 3 with "part":"listening": the main idea and clear details a listener can catch (who, where, when, what happened). In the same order as the text.
-  - 4 with "part":"reading": details, the meaning of a word or phrase in the text, and one "True or False?" statement (options ["True","False"]).
-  - "question": simple English, easier than the text. "options": 3 short options (2 for True/False); exactly ONE option is correct according to the text, the others are clearly wrong according to the text. "answer": the correct option, copied exactly.
+  - 4 with "part":"reading": details, the meaning of a word or phrase in the text, and one true/false statement (options ["${tTrue}","${tFalse}"]).
+  - "question": simple ${T}, easier than the text. "options": 3 short options (2 for ${tTrue}/${tFalse}); exactly ONE option is correct according to the text, the others are clearly wrong according to the text. "answer": the correct option, copied exactly.
   - Every question must be answerable ONLY from the text, never from general knowledge.
   - Every question asks about a DIFFERENT detail; never ask twice about the same fact.
-  - "explanationTr": one short ${L} sentence quoting or pointing to the part of the text that gives the answer, e.g. "Metinde 'She moved to Berlin in 2019' yazıyor."
-- "keyWords": 5 useful words or phrases from the text for this level (dictionary form, e.g. "look forward to") with their ${L} DICTIONARY meaning (e.g. for Turkish: "look forward to" → "dört gözle beklemek"). The meaning is a translation of the word itself, never a question like "In which city" or "How long".
-${scriptRule(opts.lang)}
-${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}`;
+  - "explanationTr": one short ${L} sentence quoting or pointing to the part of the text that gives the answer, e.g. ${t.reading.explanationExample}
+- "keyWords": 5 useful words or phrases from the text for this level (dictionary form) with their ${L} DICTIONARY meaning (e.g. for Turkish: ${t.reading.keyWordExample}). The meaning is a translation of the word itself, never a question like "In which city" or "How long".
+${scriptRule(opts.lang, t)}
+${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}${targetFieldRule(t)}`;
 
   const prompt = `Topic: ${opts.topicHint}.
 ${opts.avoidTitles.length ? `Write about something different from these earlier texts: ${opts.avoidTitles.join("; ")}.` : ""}`;
@@ -108,13 +114,16 @@ export function buildReadingQuestionFixPrompt(opts: {
   problem: string;
   avoid: string[];
   lang: Language;
+  target: TargetPack;
 }) {
   const L = opts.lang.name;
-  const system = `You write ONE multiple-choice question about an English text for a ${L}-speaking learner (level ${opts.level}).
-Rules: the question is in simple English and can be answered ONLY from the text; it asks about a detail that the other questions below do NOT ask about; 3 short options (or ["True","False"] for a True/False statement); exactly ONE option is correct according to the text and the others are clearly wrong according to the text; "answer" is the correct option copied exactly; "explanationTr" is one short sentence in ${L.toUpperCase()} pointing to the part of the text that gives the answer, e.g. "Metinde 'She moved to Berlin in 2019' yazıyor."
+  const t = opts.target;
+  const [tTrue, tFalse] = t.reading.trueFalse;
+  const system = `You write ONE multiple-choice question about a ${t.name} text for a ${L}-speaking learner (level ${opts.level}).
+Rules: the question is in simple ${t.name} and can be answered ONLY from the text; it asks about a detail that the other questions below do NOT ask about; 3 short options (or ["${tTrue}","${tFalse}"] for a true/false statement); exactly ONE option is correct according to the text and the others are clearly wrong according to the text; "answer" is the correct option copied exactly; "explanationTr" is one short sentence in ${L.toUpperCase()} pointing to the part of the text that gives the answer, e.g. ${t.reading.explanationExample}
 ${opts.part === "listening" ? 'This is a "listening" question: ask about the main idea or a clear detail a listener can catch.' : 'This is a "reading" question: ask about a detail or the meaning of a word or phrase in the text.'}
 Answer with ONE JSON object: {"part","question","options","answer","explanationTr"}.
-${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}`;
+${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}${targetFieldRule(t)}`;
   const prompt = `TEXT:
 ${opts.text}
 

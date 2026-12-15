@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { getProfileId } from "@/lib/profile";
 
 const WINDOW_DAYS = 14;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -11,7 +12,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export async function getWeakTopicScores(now = new Date()) {
   const since = new Date(now.getTime() - WINDOW_DAYS * DAY_MS);
   const mistakes = await db.mistake.findMany({
-    where: { createdAt: { gte: since }, flaggedWrong: false },
+    where: { profileId: await getProfileId(), createdAt: { gte: since }, flaggedWrong: false },
     select: { type: true, createdAt: true },
   });
 

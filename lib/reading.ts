@@ -3,7 +3,8 @@ import { callAITracked } from "@/lib/ai";
 import { addLabel, removeLabel } from "@/lib/ai-log";
 import { addCard } from "@/lib/cards";
 import { dayKey } from "@/lib/dates";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getProfile, getProfileId } from "@/lib/profile";
 import { normalize, scriptCheck } from "@/lib/lesson-quality";
 import {
   buildReadingPrompt,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/reading-types";
 import { getNativeLanguageForAI, getT } from "@/lib/i18n/server";
 import { getLanguage } from "@/lib/languages";
+import { targetPack, type TargetPack } from "@/lib/prompts/target";
 import { markBlockCompleted } from "@/lib/study";
 import type { Reading } from "@/lib/generated/prisma/client";
 import { UserError } from "@/lib/user-error";
@@ -83,14 +85,19 @@ async function toDTO(r: Reading): Promise<ReadingDTO> {
 
 async function save(id: number, c: StoredReading, score?: number | null) {
   return db.reading.update({
-    where: { id },
+    where: { id, profileId: await getProfileId() },
     data: { content: JSON.stringify(c), ...(score !== undefined ? { score } : {}) },
   });
 }
 
 /** Son metinlerde en az kullanılan konu (aynı konudan art arda metin gelmesin). */
 async function suggestTopic() {
-  const recent = await db.reading.findMany({ orderBy: { id: "desc" }, take: READING_TOPICS.length - 1, select: { topic: true } });
+  const recent = await db.reading.findMany({
+    where: { profileId: await getProfileId() },
+    orderBy: { id: "desc" },
+    take: READING_TOPICS.length - 1,
+    select: { topic: true },
+  });
   const used = new Set(recent.map((r) => r.topic));
   const fresh = READING_TOPICS.filter((t) => !used.has(t.key));
   const pool = fresh.length ? fresh : READING_TOPICS;
@@ -99,7 +106,10 @@ async function suggestTopic() {
 
 export async function getReadingState(): Promise<ReadingStateDTO> {
   const t = await getT();
-  const reading = await db.reading.findFirst({ where: { date: dayKey() }, orderBy: { id: "desc" } });
+  const reading = await db.reading.findFirst({
+    where: { profileId: await getProfileId(), date: dayKey() },
+    orderBy: { id: "desc" },
+  });
   return {
     reading: reading ? await toDTO(reading) : null,
     topics: READING_TOPICS.map(({ key }) => ({ key, label: t.readingTopics[key] ?? key })),
@@ -120,11 +130,12 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-const isTrueFalse = (q: ReadingQuestion) =>
-  q.options.length === 2 && q.options.every((o) => /^(true|false|yes|no)$/i.test(o.trim()));
+const TF = /^(true|false|yes|no|vrai|faux|oui|non|верно|неверно|да|нет)$/i;
+const YES = /^(true|yes|vrai|oui|верно|да)$/i;
+const isTrueFalse = (q: ReadingQuestion) => q.options.length === 2 && q.options.every((o) => TF.test(o.trim()));
 
 /** Kodla düzeltilebilenler: boş/yinelenen şıklar, cevap şıklarda yok, şık sırası (model cevabı hep başa koyuyor). */
-function sanitizeQuestion(q: ReadingQuestion): { q: ReadingQuestion; issue: string | null } {
+function sanitizeQuestion(q: ReadingQuestion, t: TargetPack): { q: ReadingQuestion; issue: string | null } {
   const options = [...new Set(q.options.map((o) => o.trim()).filter(Boolean))];
   const answer = q.answer.trim();
   const match = options.find((o) => normalize(o) === normalize(answer));
@@ -141,22 +152,18 @@ function sanitizeQuestion(q: ReadingQuestion): { q: ReadingQuestion; issue: stri
     issue ??= "too_many_options";
   }
   if (isTrueFalse(fixed)) {
-    // "Is the feature ready?" gibi soru cümlesinde True/False yerine Yes/No
-    const asks = fixed.question.endsWith("?") && !/^true or false/i.test(fixed.question);
-    const yes = /^true$/i.test(fixed.answer);
-    return {
-      q: asks
-        ? { ...fixed, options: ["Yes", "No"], answer: yes ? "Yes" : "No" }
-        : { ...fixed, options: ["True", "False"], answer: yes ? "True" : "False" },
-      issue,
-    };
+    // "Is the feature ready?" gibi soru cümlesinde Doğru/Yanlış yerine Evet/Hayır (hedef dilde)
+    const asks = fixed.question.endsWith("?") && !/^(true or false|vrai ou faux|верно или нет)/i.test(fixed.question);
+    const yes = YES.test(fixed.answer.trim());
+    const [a, b] = asks ? t.reading.yesNo : t.reading.trueFalse;
+    return { q: { ...fixed, options: [a, b], answer: yes ? a : b }, issue };
   }
   return { q: { ...fixed, options: shuffle(fixed.options) }, issue };
 }
 
-function questionProblems(qs: ReadingQuestion[], lang: string): Problem[] {
+function questionProblems(qs: ReadingQuestion[], lang: string, t: TargetPack): Problem[] {
   const problems: Problem[] = [];
-  const sc = scriptCheck(lang);
+  const sc = scriptCheck(lang, t.scripts);
   const seen = new Set<string>();
   qs.forEach((q, i) => {
     if ([q.question, q.answer, ...q.options].some((t) => sc.en.test(t)) || sc.native.test(q.explanationTr)) {
@@ -207,8 +214,8 @@ const textOf = (d: ReadingDraft) => d.paragraphs.join("\n\n");
 const wordCount = (d: ReadingDraft) => textOf(d).split(/\s+/).filter(Boolean).length;
 
 /** Metin seviyenin kelime aralığının çok dışında mı? */
-function lengthIssue(d: ReadingDraft, level: string): "short" | "long" | null {
-  const [min, max] = levelGuide(level).words.split("-").map(Number);
+function lengthIssue(d: ReadingDraft, level: string, t: TargetPack): "short" | "long" | null {
+  const [min, max] = levelGuide(level, t).words.split("-").map(Number);
   const n = wordCount(d);
   return n < min * 0.75 ? "short" : n > max * 1.4 ? "long" : null;
 }
@@ -217,9 +224,9 @@ function lengthIssue(d: ReadingDraft, level: string): "short" | "long" | null {
  * Üretilen metni kontrol et; sorunlu soruları tek tek yeniden yazdır (en fazla 2 deneme, yenisi de denetlenir).
  * Düzelmeyen soru çıkarılır. Model hata verirse elde olanla devam edilir.
  */
-async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: string) {
+async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: string, t: TargetPack) {
   const reasons = new Set<string>();
-  const sc = scriptCheck(lang);
+  const sc = scriptCheck(lang, t.scripts);
   if ([raw.titleEn, ...raw.paragraphs].some((t) => sc.en.test(t)) || sc.native.test(raw.titleTr)) reasons.add("foreign_script");
   const draft: ReadingDraft = {
     ...raw,
@@ -228,7 +235,7 @@ async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: stri
     paragraphs: raw.paragraphs.map(sc.cleanEn).filter(Boolean),
     keyWords: raw.keyWords.filter((k) => !sc.en.test(k.word) && !sc.native.test(k.meaningTr)),
     questions: raw.questions.map((q) => {
-      const { q: fixed, issue } = sanitizeQuestion(q);
+      const { q: fixed, issue } = sanitizeQuestion(q, t);
       if (issue) reasons.add(issue);
       return fixed;
     }),
@@ -236,11 +243,11 @@ async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: stri
   if (draft.keyWords.length < raw.keyWords.length) reasons.add("foreign_script");
 
   // Uzunluk seviyeye uygun mu? (kısa metni createReading bir kez yeniden ürettirir; burada yalnızca etiket)
-  if (lengthIssue(draft, level)) reasons.add("length_off");
+  if (lengthIssue(draft, level, t)) reasons.add("length_off");
 
   const text = textOf(draft);
   const questions = [...draft.questions];
-  const rules = questionProblems(questions, lang);
+  const rules = questionProblems(questions, lang, t);
   let verified: Problem[] = [];
   try {
     verified = await verifyQuestions(text, questions.map((q, index) => ({ q, index })));
@@ -267,6 +274,7 @@ async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: stri
           problem,
           avoid: questions.map((q) => q.question),
           lang: await getNativeLanguageForAI(),
+          target: t,
         });
         const { data } = await callAITracked(prompt, ReadingQuestionSchema, {
           system,
@@ -275,10 +283,10 @@ async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: stri
           maxTokens: 500,
           task: "reading.fix",
         });
-        const candidate = sanitizeQuestion({ ...data, part: questions[i].part }).q;
+        const candidate = sanitizeQuestion({ ...data, part: questions[i].part }, t).q;
         const trial = questions.map((q, j) => (j === i ? candidate : q));
         const own = [
-          ...questionProblems(trial, lang).filter((p) => p.index === i),
+          ...questionProblems(trial, lang, t).filter((p) => p.index === i),
           ...(await verifyQuestions(text, [{ q: candidate, index: i }]).catch(() => [])),
         ];
         if (!own.length) {
@@ -324,34 +332,36 @@ export async function createReading(topic?: string) {
   const chosen = READING_TOPICS.find((t) => t.key === key)!;
   const [profile, recentReadings] = await Promise.all([
     getProfile(),
-    db.reading.findMany({ orderBy: { id: "desc" }, take: 10, select: { content: true } }),
+    db.reading.findMany({ where: { profileId: await getProfileId() }, orderBy: { id: "desc" }, take: 10, select: { content: true } }),
   ]);
   const avoidTitles = recentReadings.map((r) => (JSON.parse(r.content) as StoredReading).draft.titleEn);
+  const t = targetPack(profile.targetLanguage);
 
   const { system, prompt } = buildReadingPrompt({
     level: profile.cefrLevel,
     topicHint: chosen.hint,
     avoidTitles,
     lang: getLanguage(profile.nativeLanguage),
+    target: t,
   });
   const generate = (p: string) =>
     callAITracked(p, ReadingSchema, { system, model: "smart", effort: "medium", maxTokens: 3500, task: "reading.generate" });
   let { data, callId } = await generate(prompt);
 
   // Çok kısa metin (8B model sık yapıyor): bir kez, uzunluğu açıkça söyleyerek yeniden üret.
-  if (lengthIssue(data, profile.cefrLevel) === "short") {
-    const min = levelGuide(profile.cefrLevel).words.split("-")[0];
+  if (lengthIssue(data, profile.cefrLevel, t) === "short") {
+    const min = levelGuide(profile.cefrLevel, t).words.split("-")[0];
     const retry = await generate(
       `${prompt}\nIMPORTANT: your last text had only ${wordCount(data)} words. Write at least ${min} words in 3 paragraphs, with more concrete details.`,
     ).catch(() => null);
     if (retry && wordCount(retry.data) > wordCount(data)) {
-      const ok = !lengthIssue(retry.data, profile.cefrLevel);
+      const ok = !lengthIssue(retry.data, profile.cefrLevel, t);
       await addLabel(callId, { verdict: "bad", source: "rule", reason: "too_short", corrected: ok ? retry.data : undefined });
       ({ data, callId } = retry);
     }
   }
 
-  const { draft, reasons, source, corrected, rewritten, dropped } = await ensureReadingQuality(data, profile.cefrLevel, profile.nativeLanguage ?? "tr");
+  const { draft, reasons, source, corrected, rewritten, dropped } = await ensureReadingQuality(data, profile.cefrLevel, profile.nativeLanguage ?? "tr", t);
   if (reasons.length) {
     await addLabel(callId, { verdict: "bad", source, reason: reasons.join("+"), corrected: corrected ?? undefined });
     const list = (xs: number[]) => xs.map((i) => i + 1).join(", ") || "-";
@@ -360,6 +370,7 @@ export async function createReading(topic?: string) {
 
   const reading = await db.reading.create({
     data: {
+      profileId: profile.id,
       date: dayKey(),
       level: profile.cefrLevel,
       topic: chosen.key,
@@ -378,12 +389,12 @@ export async function createReading(topic?: string) {
 }
 
 export async function getReading(id: number) {
-  return toDTO(await db.reading.findUniqueOrThrow({ where: { id } }));
+  return toDTO(await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } }));
 }
 
 /** Dinleme bölümü bitti: metni göster. */
 export async function revealReading(id: number) {
-  const r = await db.reading.findUniqueOrThrow({ where: { id } });
+  const r = await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } });
   const c = parse(r);
   if (c.revealed) return toDTO(r);
   return toDTO(await save(id, { ...c, revealed: true }));
@@ -392,7 +403,7 @@ export async function revealReading(id: number) {
 /** Soruyu cevapla (çoktan seçmeli: birebir karşılaştırma, model gerekmez). */
 export async function answerReading(id: number, index: number, given: string) {
   const updated = await db.$transaction(async (tx) => {
-    const r = await tx.reading.findUniqueOrThrow({ where: { id } });
+    const r = await tx.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } });
     const c = parse(r);
     const q = c.draft.questions[index];
     if (!q) throw new UserError("notFound", 404);
@@ -401,7 +412,7 @@ export async function answerReading(id: number, index: number, given: string) {
     const answers = { ...c.answers, [index]: { given, correct, answer: q.answer, explanationTr: q.explanationTr } };
     const done = Object.keys(answers).length >= c.draft.questions.length;
     return tx.reading.update({
-      where: { id },
+      where: { id, profileId: await getProfileId() },
       data: {
         // Dinleme soruları bitince metin açılır.
         content: JSON.stringify({
@@ -426,7 +437,7 @@ export async function answerReading(id: number, index: number, given: string) {
 
 /** "Bu soru hatalı": metni üreten çağrıya kullanıcı etiketi. */
 export async function flagReadingQuestion(id: number, index: number, flagged: boolean) {
-  const r = await db.reading.findUniqueOrThrow({ where: { id } });
+  const r = await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } });
   const c = parse(r);
   if (!c.draft.questions[index]) throw new UserError("notFound", 404);
   const flags = new Set(c.flags);
@@ -449,7 +460,7 @@ export async function flagReadingQuestion(id: number, index: number, flagged: bo
 
 /** Anahtar kelimeyi kartlara ekle: anlam metinden gelir, örnek cümle metinden alınır (model çağrılmaz). */
 export async function addReadingWord(id: number, index: number) {
-  const r = await db.reading.findUniqueOrThrow({ where: { id } });
+  const r = await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } });
   const c = parse(r);
   const k = c.draft.keyWords[index];
   if (!k) throw new UserError("notFound", 404);

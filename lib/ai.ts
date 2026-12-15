@@ -4,14 +4,16 @@ import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import type { z } from "zod";
 import { logCall, type AITask } from "@/lib/ai-log";
 import { callLocal } from "@/lib/ai-local";
-import { aiProviderSetting, anthropicKeySetting, localModelPathSetting } from "@/lib/settings";
+import { callOpenAICompat } from "@/lib/ai-openai";
+import { aiProviderSetting, anthropicKeySetting, localModelPathSetting, openAISettings } from "@/lib/settings";
 
 /**
  * Yapay zekâ sağlayıcısı kurulum ekranında (/setup → settings.json) ya da .env.local'deki AI_PROVIDER ile seçilir:
  * - local:     ekran kartında çalışan GGUF model, ücretsiz
  * - anthropic: Claude API (API anahtarı), kullandıkça ücretli
+ * - openai:    OpenAI uyumlu API: ChatGPT, Gemini, OpenRouter, Ollama... (lib/ai-openai.ts)
  */
-export type AIProvider = "local" | "anthropic";
+export type AIProvider = "local" | "anthropic" | "openai";
 
 export function getProvider(): AIProvider {
   return aiProviderSetting();
@@ -78,7 +80,8 @@ export async function callAITracked<S extends z.ZodType>(
 ): Promise<{ data: z.infer<S>; callId: number | null }> {
   const { system, history = [], maxTokens, task = "other" } = options;
   const provider = getProvider();
-  const model = provider === "local" ? localModelName() : MODELS[options.model ?? "smart"];
+  const model =
+    provider === "local" ? localModelName() : provider === "openai" ? openAISettings().model : MODELS[options.model ?? "smart"];
   const started = Date.now();
   const log = (result: { output?: unknown; error?: string }) =>
     logCall({ task, provider, model, system, history, prompt, latencyMs: Date.now() - started, ...result });
@@ -87,7 +90,9 @@ export async function callAITracked<S extends z.ZodType>(
     const data =
       provider === "local"
         ? await callLocal({ system, history, prompt, schema, maxTokens: maxTokens ?? 2000 })
-        : await callClaude(prompt, schema, options);
+        : provider === "openai"
+          ? await callOpenAICompat({ system, history, prompt, schema, maxTokens: maxTokens ?? 4000 })
+          : await callClaude(prompt, schema, options);
     return { data, callId: await log({ output: data }) };
   } catch (err) {
     await log({ error: err instanceof Error ? err.message : String(err) });

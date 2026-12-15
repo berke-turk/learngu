@@ -14,7 +14,4 @@ export const db = globalForPrisma.prisma ?? createClient();
 
 if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = db;
 
-/** Tek satırlık Profile kaydını getirir, yoksa varsayılanlarla oluşturur. */
-export function getProfile() {
-  return db.profile.upsert({ where: { id: 1 }, update: {}, create: { id: 1 } });
-}
+// Aktif profil ve profile bağlı sorgular: lib/profile.ts (getProfile, getProfileId)

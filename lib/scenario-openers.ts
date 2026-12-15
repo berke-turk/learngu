@@ -1,0 +1,147 @@
+import type { Scenario } from "@/lib/scenarios";
+
+/**
+ * Senaryoların hedef dile göre açılış cümleleri (İngilizcesi lib/scenarios.ts `opener`).
+ * Rol tanımı (setting) İngilizce kalır; koç prompt'u yeri ve adları o dilin konuşulduğu bir yere
+ * uyarlamasını söyler (lib/prompts/target.ts settingNote). Hitap rolün gerektirdiği gibidir:
+ * yabancılara, görevlilere vous/вы; arkadaş ve iş arkadaşlarına tu/ты.
+ */
+const OPENERS: Record<string, Record<string, string>> = {
+  fr: {
+    job_interview: "Bonjour, merci d'être là aujourd'hui ! Vous pouvez commencer par vous présenter un peu ?",
+    daily_standup:
+      "Bonjour tout le monde ! On commence. Qu'est-ce que tu as fait hier, et qu'est-ce qui est prévu pour toi aujourd'hui ?",
+    code_review:
+      "Salut, j'ai laissé quelques commentaires sur ta pull request. Tu as une minute pour qu'on les regarde ensemble ?",
+    one_on_one: "Merci d'avoir pris le temps. Alors, comment ça se passe pour toi cette semaine ?",
+    small_talk: "Salut ! Toi aussi, tu viens prendre un café ? C'était comment, ton week-end ?",
+    apartment_rental: "Allô, ici Sophie Lambert. Vous appelez pour l'appartement de la rue des Lilas, c'est ça ?",
+    doctor: "Bonjour, asseyez-vous, je vous en prie. Qu'est-ce qui vous amène aujourd'hui ?",
+    free_talk: "Salut ! De quoi tu as envie de parler aujourd'hui ?",
+    introduce_yourself: "Salut ! Moi, c'est Lucie. Enchantée ! Tu t'appelles comment ?",
+    coffee_shop: "Bonjour, bienvenue ! Qu'est-ce que je vous sers ?",
+    restaurant: "Bonsoir et bienvenue ! Une table pour une personne, ou vous attendez quelqu'un ?",
+    supermarket: "Bonjour ! Vous trouvez ce que vous cherchez, ou je peux vous aider ?",
+    clothes_shopping:
+      "Bonjour ! N'hésitez pas si vous avez besoin d'aide. Vous cherchez quelque chose en particulier ?",
+    asking_directions: "Oh, bonjour ! Vous avez l'air de chercher quelque chose. Je peux vous aider ?",
+    pharmacy: "Bonjour, qu'est-ce que je peux faire pour vous ?",
+    hairdresser: "Bonjour, entrez, installez-vous ! Alors, qu'est-ce qu'on fait aujourd'hui ?",
+    phone_appointment: "Bonjour, cabinet dentaire du Sourire, Claire à l'appareil. Que puis-je faire pour vous ?",
+    public_transport: "Bonjour, vous allez où aujourd'hui ?",
+    airport_checkin: "Bonjour ! Votre passeport, s'il vous plaît. Vous partez pour quelle destination aujourd'hui ?",
+    passport_control: "Bonjour. Passeport, s'il vous plaît. Quel est le motif de votre visite ?",
+    hotel_checkin: "Bonsoir, bienvenue à l'hôtel des Berges ! Vous avez une réservation chez nous ?",
+    hotel_complaint:
+      "Bonjour, je suis le responsable de service. On m'a dit qu'il y avait un problème avec votre chambre ?",
+    taxi: "Bonjour ! Je vous emmène où ?",
+    lost_luggage:
+      "Bonjour, je suis désolé pour votre valise. Je peux voir votre carte d'embarquement et votre étiquette bagage ?",
+    car_rental: "Bonjour ! Vous avez une réservation chez nous, ou vous voulez louer une voiture aujourd'hui ?",
+    tourist_info: "Bonjour et bienvenue ! Qu'est-ce que je peux faire pour vous ? C'est votre première visite ici ?",
+    bank_account: "Bonjour, asseyez-vous. Vous souhaitez ouvrir un compte chez nous, c'est bien ça ?",
+    city_registration: "Bonjour. Vous avez un rendez-vous ? Dites-moi ce dont vous avez besoin aujourd'hui.",
+    phone_contract: "Bonjour ! Vous cherchez un nouveau forfait, ou un nouveau téléphone ?",
+    repair_request: "Allô, Colin à l'appareil. Ah, bonjour ! Tout va bien dans l'appartement ?",
+    flatmate: "Salut ! Tu as une minute ? Je me disais qu'on pourrait parler de l'organisation de l'appart.",
+    gym_membership: "Salut, bienvenue ! Tu veux t'inscrire à la salle ?",
+    police_report: "Bonjour, qu'est-ce que je peux faire pour vous ? Asseyez-vous, je vous en prie.",
+    language_school: "Bonjour, bienvenue dans notre école ! Un de nos cours vous intéresse ?",
+    tech_interview:
+      "Bonjour, je m'appelle Rachid. Aujourd'hui, j'aimerais qu'on conçoive un petit système ensemble. On y va ? Commençons par un raccourcisseur d'URL. Comment vous vous y prendriez ?",
+    hr_offer:
+      "Bonjour ! Bonne nouvelle : l'équipe a beaucoup aimé votre entretien, et nous aimerions vous faire une offre. Vous avez quelques minutes pour qu'on voie les détails ?",
+    sprint_planning:
+      "Bon, on planifie le prochain sprint. On commence par la nouvelle page de connexion. Tu penses que ça va prendre combien de temps ?",
+    client_demo:
+      "Bonjour ! On a hâte de voir le nouveau tableau de bord. Quand vous voulez, montrez-nous ce que vous avez préparé.",
+    production_incident:
+      "Salut, on a un incident. L'API de paiement renvoie des erreurs 500. Tu peux jeter un œil aux logs ? Qu'est-ce que tu vois ?",
+    onboarding_buddy:
+      "Salut, bienvenue dans l'équipe ! Moi, c'est Julie, je vais t'accompagner cette semaine. Comment ça se passe, ce premier jour ?",
+    performance_review: "Merci pour ce moment. Commençons par toi : quelle est ta plus grande réussite cette année ?",
+    meetup_networking: "Salut ! Super présentation, non ? Moi, c'est Daniel, au fait. Qu'est-ce qui t'amène ici ?",
+    asking_for_help: "Ça n'a pas l'air d'aller. Qu'est-ce qui se passe ?",
+    weekend_plans: "Salut ! Tu as des projets pour le week-end ? J'ai vraiment envie de sortir de chez moi.",
+    birthday_party: "Salut ! Je crois qu'on ne se connaît pas. Moi, c'est Jacques. Tu connais Sarah comment ?",
+    movies_series: "Bon, il me faut une nouvelle série. Qu'est-ce que tu regardes en ce moment ?",
+    football_match: "Tu as vu ça ? Il y avait clairement penalty ! Tu es pour quelle équipe ce soir ?",
+    first_date: "Salut ! Ça fait plaisir de se voir enfin en vrai. Tu as trouvé l'endroit facilement ?",
+    travel_stories: "Alors, c'est quoi le plus beau voyage que tu aies jamais fait ? Je veux tout savoir !",
+    hobbies_club: "Salut ! Alors, qu'est-ce que tu aimes faire pendant ton temps libre ?",
+    food_cooking: "Je fais à dîner ce soir et je manque d'idées. C'est quoi ton plat préféré ?",
+    debate:
+      "Bon, petite question : tu trouves que le télétravail, c'est mieux que le bureau ? J'ai un avis très tranché là-dessus !",
+  },
+  ru: {
+    job_interview: "Здравствуйте, спасибо, что пришли! Расскажите, пожалуйста, немного о себе.",
+    daily_standup: "Всем доброе утро! Давайте начнём. Какие у тебя были задачи вчера и что в планах на сегодня?",
+    code_review: "Привет, я оставил пару комментариев к твоему пул-реквесту. Есть минутка их обсудить?",
+    one_on_one: "Спасибо за время. Ну, как у тебя дела на этой неделе?",
+    small_talk: "Привет! Тоже за кофе? Как прошли выходные?",
+    apartment_rental: "Алло, это Светлана Морозова. Вы звоните насчёт квартиры на Липовой улице, да?",
+    doctor: "Доброе утро, присаживайтесь. Что вас беспокоит?",
+    free_talk: "Привет! О чём хочешь поговорить сегодня?",
+    introduce_yourself: "Привет! Я Лена. Очень приятно! Как тебя зовут?",
+    coffee_shop: "Здравствуйте, добро пожаловать! Что вам предложить?",
+    restaurant: "Добрый вечер, добро пожаловать! Столик на одного или вы кого-то ждёте?",
+    supermarket: "Здравствуйте! Вы всё нашли или вам помочь?",
+    clothes_shopping: "Здравствуйте! Если нужна помощь, скажите. Вы ищете что-то конкретное?",
+    asking_directions: "Ой, здравствуйте! Вы, кажется, что-то ищете. Вам помочь?",
+    pharmacy: "Здравствуйте, чем могу помочь?",
+    hairdresser: "Здравствуйте, проходите, садитесь! Ну, что будем делать сегодня?",
+    phone_appointment: "Доброе утро, стоматология «Улыбка», Ирина, слушаю вас. Чем могу помочь?",
+    public_transport: "Здравствуйте, куда едете сегодня?",
+    airport_checkin: "Доброе утро! Ваш паспорт, пожалуйста. Куда вы летите сегодня?",
+    passport_control: "Добрый день. Паспорт, пожалуйста. Какова цель вашего визита?",
+    hotel_checkin: "Добрый вечер, добро пожаловать в гостиницу «Набережная»! У вас есть бронь?",
+    hotel_complaint: "Здравствуйте, я дежурный менеджер. Мне сказали, что у вас проблема с номером?",
+    taxi: "Здравствуйте! Куда едем?",
+    lost_luggage:
+      "Здравствуйте, очень жаль, что так вышло с вашим багажом. Можно ваш посадочный талон и багажную бирку?",
+    car_rental: "Здравствуйте! У вас есть бронь или вы хотите взять машину сегодня?",
+    tourist_info: "Здравствуйте, добро пожаловать в наш город! Чем могу помочь? Вы у нас впервые?",
+    bank_account: "Доброе утро, присаживайтесь. Вы хотите открыть у нас счёт, верно?",
+    city_registration: "Доброе утро. Вы записаны на приём? Скажите, пожалуйста, что вам нужно сегодня.",
+    phone_contract: "Здравствуйте! Ищете новый тариф или новый телефон?",
+    repair_request: "Алло, Николай слушает. А, здравствуйте! В квартире всё в порядке?",
+    flatmate: "Привет! Есть минутка? Я подумал, что нам стоит обсудить, как мы всё организуем в квартире.",
+    gym_membership: "Привет, добро пожаловать! Хочешь записаться в зал?",
+    police_report: "Здравствуйте, чем могу помочь? Присаживайтесь, пожалуйста.",
+    language_school: "Здравствуйте, добро пожаловать в нашу школу! Вас интересует какой-нибудь из наших курсов?",
+    tech_interview:
+      "Здравствуйте, меня зовут Рамиль. Сегодня давайте вместе спроектируем небольшую систему. Готовы? Начнём с сервиса сокращения ссылок. Как бы вы к этому подошли?",
+    hr_offer:
+      "Здравствуйте! Отличные новости: вы очень понравились команде, и мы хотим сделать вам предложение. Есть пара минут обсудить детали?",
+    sprint_planning:
+      "Так, давайте планировать следующий спринт. Первая задача — новая страница входа. Как думаешь, сколько времени это займёт?",
+    client_demo: "Здравствуйте! Нам очень интересно посмотреть новый дашборд. Как будете готовы, показывайте.",
+    production_incident:
+      "Слушай, у нас инцидент. API оплаты отдаёт пятисотые ошибки. Можешь глянуть логи? Что там видно?",
+    onboarding_buddy:
+      "Привет, добро пожаловать в команду! Я Женя, на этой неделе я буду тебе помогать. Как ощущения в первый день?",
+    performance_review: "Спасибо, что зашли. Давайте начнём с вас: чем вы больше всего гордитесь в этом году?",
+    meetup_networking: "Привет! Отличный доклад, правда? Я, кстати, Даниил. А что тебя сюда привело?",
+    asking_for_help: "Что-то не получается? Что случилось?",
+    weekend_plans: "Привет! Есть планы на выходные? Очень хочется куда-нибудь выбраться из дома.",
+    birthday_party: "Привет! Кажется, мы не знакомы. Я Саша. Откуда ты знаешь Сару?",
+    movies_series: "Так, мне нужен новый сериал. Что ты сейчас смотришь?",
+    football_match: "Нет, ну это же явный пенальти! За кого ты сегодня болеешь?",
+    first_date: "Привет! Так приятно наконец встретиться вживую. Место легко было найти?",
+    travel_stories: "Ну что, какое у тебя было самое лучшее путешествие? Хочу знать всё!",
+    hobbies_club: "Привет! Чем ты любишь заниматься в свободное время?",
+    food_cooking: "Я сегодня готовлю ужин, и у меня совсем нет идей. Какое твоё любимое блюдо?",
+    debate:
+      "Так, быстрый вопрос: как думаешь, работать из дома лучше, чем в офисе? У меня на этот счёт очень твёрдое мнение!",
+  },
+};
+
+/** Senaryonun hedef dildeki ilk cümlesi; çevirisi yoksa İngilizcesi. */
+export function scenarioOpener(scenario: Scenario, target: string): string {
+  return OPENERS[target]?.[scenario.id] ?? scenario.opener;
+}
+
+/** Testler için: bir hedef dilde açılışı eksik senaryolar. */
+export function missingOpeners(ids: string[], target: string): string[] {
+  return target === "en" ? [] : ids.filter((id) => !OPENERS[target]?.[id]);
+}

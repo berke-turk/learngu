@@ -1,18 +1,53 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useTargetLanguage } from "@/components/i18n-provider";
 
 const AUTO_KEY = "speak.autoRead";
 /** Bir ses çalmaya başlayınca diğer tüm okuyucular sussun (iki ses üst üste binmesin). */
 const STOP_OTHERS = "tts:stop-others";
 const RATE_KEY = "speak.rate";
 
+/** Cihazın (işletim sistemi/tarayıcı) bu dil için en iyi sesi: "Natural/Neural" sesler önce. */
+export function pickDeviceVoice(lang: string): SpeechSynthesisVoice | null {
+  if (typeof window === "undefined" || !window.speechSynthesis) return null;
+  const base = lang.split("-")[0].toLowerCase();
+  const voices = window.speechSynthesis
+    .getVoices()
+    .filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(base));
+  if (!voices.length) return null;
+  const score = (v: SpeechSynthesisVoice) =>
+    (/natural|neural|online|premium|enhanced/i.test(v.name) ? 4 : 0) +
+    (v.lang.toLowerCase() === lang.toLowerCase() ? 2 : 0) +
+    (v.localService ? 1 : 0);
+  return [...voices].sort((a, b) => score(b) - score(a))[0];
+}
+
+function subscribeVoices(cb: () => void) {
+  if (typeof window === "undefined" || !window.speechSynthesis) return () => {};
+  window.speechSynthesis.addEventListener("voiceschanged", cb);
+  return () => window.speechSynthesis.removeEventListener("voiceschanged", cb);
+}
+
+/** Cihazda bu dil için ses var mı (sesler geç yüklenir, değişince güncellenir). */
+export function useDeviceVoiceAvailable(lang: string) {
+  return useSyncExternalStore(
+    subscribeVoices,
+    () => Boolean(pickDeviceVoice(lang)),
+    () => true,
+  );
+}
+
 /**
- * Sesli okuma: yalnızca sunucudaki Kokoro yapay zekâ sesi (/api/tts).
- * Tarayıcının kendi sesine bilerek düşülmez: telaffuzu kötü, yanlış öğretir.
- * `voice`: Kokoro ses adı (senaryoya göre değişir).
+ * Sesli okuma. İngilizce: sunucudaki Kokoro yapay zekâ sesi (/api/tts); tarayıcının kendi İngilizce
+ * sesine bilerek düşülmez (telaffuzu kötü, yanlış öğretir). Diğer diller: Kokoro'da henüz yok,
+ * cihazın kendi sesi (speechSynthesis) kullanılır.
+ * `voice`: Kokoro ses adı (senaryoya göre değişir; cihaz sesinde yok sayılır).
  */
 export function useSpeechSynthesis(voice?: string) {
+  const target = useTargetLanguage();
+  const device = target.code !== "en";
+  const deviceVoice = useDeviceVoiceAvailable(target.bcp47);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState<string | null>(null);
   // Ayarlar tarayıcıda saklanır. Bu hook yalnızca istemcide açılan sohbet ekranında kullanılıyor.
@@ -28,6 +63,7 @@ export function useSpeechSynthesis(voice?: string) {
   const urlCache = useRef(new Map<string, string>());
 
   const stop = useCallback(() => {
+    if (typeof window !== "undefined" && window.speechSynthesis?.speaking) window.speechSynthesis.cancel();
     requestRef.current?.abort();
     requestRef.current = null;
     audioRef.current?.pause();
@@ -73,6 +109,18 @@ export function useSpeechSynthesis(voice?: string) {
       stop();
       window.dispatchEvent(new CustomEvent(STOP_OTHERS, { detail: idRef.current }));
       setSpeakingText(text);
+      if (device) {
+        const synth = window.speechSynthesis;
+        if (!synth) return setSpeakingText(null);
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = target.bcp47;
+        const dv = pickDeviceVoice(target.bcp47);
+        if (dv) u.voice = dv;
+        u.rate = speed;
+        u.onend = u.onerror = () => setSpeakingText((t) => (t === text ? null : t));
+        synth.speak(u);
+        return;
+      }
       const key = `${v}|${speed}|${text}`;
       try {
         let url = urlCache.current.get(key);
@@ -105,7 +153,7 @@ export function useSpeechSynthesis(voice?: string) {
         if (name !== "NotAllowedError") console.warn("Yapay zekâ sesi çalınamadı:", err);
       }
     },
-    [voice, rate, stop],
+    [voice, rate, stop, device, target.bcp47],
   );
 
   const setAutoRead = useCallback((v: boolean) => {
@@ -118,5 +166,16 @@ export function useSpeechSynthesis(voice?: string) {
     localStorage.setItem(RATE_KEY, String(v));
   }, []);
 
-  return { supported: true, speak, stop, speakingText, loadingText, autoRead, setAutoRead, rate, setRate };
+  return {
+    supported: !device || deviceVoice,
+    deviceVoiceMissing: device && !deviceVoice,
+    speak,
+    stop,
+    speakingText,
+    loadingText,
+    autoRead,
+    setAutoRead,
+    rate,
+    setRate,
+  };
 }

@@ -71,8 +71,8 @@ const ALL_SCRIPTS = Object.keys(SCRIPT_RANGES) as Script[];
 export const NON_LATIN = new RegExp(`[${ALL_SCRIPTS.map((s) => SCRIPT_RANGES[s]).join("")}]`);
 
 /** Ana dil alanlarında (açıklama, anlam): Latin ve ana dilin yazı sistemi dışındakiler yabancıdır. */
-export function foreignScriptFor(code: string | null | undefined): RegExp {
-  const allowed = new Set<Script>(getLanguage(code).scripts);
+export function foreignScriptFor(code: string | null | undefined, extra: readonly Script[] = []): RegExp {
+  const allowed = new Set<Script>([...getLanguage(code).scripts, ...extra]);
   const ranges = ALL_SCRIPTS.filter((s) => !allowed.has(s)).map((s) => SCRIPT_RANGES[s]);
   return new RegExp(`[${ranges.join("")}]`);
 }

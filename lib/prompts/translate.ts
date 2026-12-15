@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Language } from "@/lib/languages";
 import { examplesNote, nativeLanguageRule } from "@/lib/prompts/lang";
+import { targetFieldRule, type TargetPack } from "@/lib/prompts/target";
 
 /** Seçili metni çevir: öğrencinin bilmediği kelime, kalıp ya da cümle (cümle bağlamıyla birlikte). */
 export const TranslateSchema = z.object({
@@ -61,45 +62,25 @@ export function buildTranslatePrompt(opts: {
   cefrLevel: string;
   retryNote?: string;
   lang: Language;
+  target: TargetPack;
 }) {
   const L = opts.lang.name;
-  const system = `You are a dictionary and translator for a ${L}-speaking learner of English (level ${opts.cefrLevel}).
-The learner selected some English words they don't understand. In the sentence, the selected words are marked with ⟦ ⟧. Explain ONLY those words, in ${L}.
+  const t = opts.target;
+  const system = `You are a dictionary and translator for a ${L}-speaking learner of ${t.name} (level ${opts.cefrLevel}).
+The learner selected some ${t.name} words they don't understand. In the sentence, the selected words are marked with ⟦ ⟧. Explain ONLY those words, in ${L}.
 
 Answer with ONE JSON object:
 - "translationTr": the ${L} meaning of ONLY the words inside ⟦ ⟧, as used in this sentence. Never translate the words outside ⟦ ⟧.
   - A word or phrase: give its meaning like a dictionary (verbs in infinitive form, e.g. in Turkish "anlamak, çözmek"; nouns in base form). 1-4 words, separated by commas if there are close alternatives.
-  - A grammar piece that has no meaning on its own (e.g. "have been", "is going to", "used to", "would have"): say in a few ${L} words what it adds to the verb in this sentence (e.g. in Turkish "-dır / -den beri ... -iyor"), and explain the structure in "noteTr".
+  - A grammar piece that has no meaning on its own (e.g. ${t.translate.grammarPieces}): say in a few ${L} words what it adds to the verb in this sentence (e.g. in Turkish "-dır / -den beri ... -iyor"), and explain the structure in "noteTr".
   - The whole sentence inside ⟦ ⟧: translate the whole sentence into natural, grammatically correct ${L}.
 - "baseForm": the dictionary form for a word or short phrase; for a grammar structure, the structure itself (e.g. "used to + verb", "would have + V3"); empty string for a full sentence.
 - When you give an example in "noteTr", use the person of the sentence (I, you, we ... in ${L}).
 - "noteTr": one short ${L} sentence only when the selection is an idiom, phrasal verb, fixed expression or grammar structure, or means something different from its separate words. Otherwise empty string.
 
 Examples:
-Sentence: "You're ⟦calling about⟧ the apartment on Linden Street, right?"
-{"translationTr":"(bir konu) için aramak","baseForm":"call about","noteTr":"\\"call about something\\": bir konu hakkında telefonla aramak."}
-
-Sentence: "Let's ⟦touch base⟧ after the standup."
-{"translationTr":"görüşmek, durum hakkında konuşmak","baseForm":"touch base","noteTr":"\\"touch base\\": kısa bir görüşmeyle birbirini bilgilendirmek."}
-
-Sentence: "⟦She has been⟧ waiting for the bus since nine."
-{"translationTr":"-den beri ...-iyor (hâlâ süren eylem)","baseForm":"have been + -ing","noteTr":"Present perfect continuous: geçmişte başlayıp hâlâ süren eylem. 'She has been waiting since nine' = 'Dokuzdan beri bekliyor.'"}
-
-Sentence: "We are ⟦going to⟧ release the app next month."
-{"translationTr":"-ecek, -acak (planlanmış gelecek)","baseForm":"be going to","noteTr":"\\"be going to + fiil\\": önceden planlanmış bir gelecek eylem."}
-
-Sentence: "⟦I went to the office yesterday.⟧"
-{"translationTr":"Dün ofise gittim.","baseForm":"","noteTr":""}
-
-Sentence: "⟦Great. Are you free on Friday afternoon?⟧"
-{"translationTr":"Harika. Cuma öğleden sonra müsait misin?","baseForm":"","noteTr":""}
-
-Sentence: "The tests ⟦keep breaking⟧ after every merge."
-{"translationTr":"sürekli bozulmak","baseForm":"keep + -ing","noteTr":"\\"keep + fiil-ing\\": bir şeyi sürekli, tekrar tekrar yapmak."}
-
-Sentence: "The ⟦apartments⟧ are near the station."
-{"translationTr":"daireler","baseForm":"apartment","noteTr":""}
-${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}`;
+${t.translate.examples}
+${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}${targetFieldRule(t)}`;
 
   const prompt = `Sentence: ${JSON.stringify(opts.sentence)}
 Selected: ${JSON.stringify(opts.text)} — ${opts.whole ? "the whole sentence" : "only a PART of the sentence: explain only these words"}${

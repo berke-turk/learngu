@@ -1,11 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useT } from "@/components/i18n-provider";
+import { useFillLang, useTargetLanguage, useT } from "@/components/i18n-provider";
 
 // Web Speech API tipleri TypeScript'in DOM kütüphanesinde yok; kullandığımız kadarını tanımla.
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
-type RecognitionEvent = { resultIndex: number; results: ArrayLike<RecognitionResult> };
+type RecognitionEvent = {
+  resultIndex: number;
+  results: ArrayLike<RecognitionResult>;
+};
 type RecognitionErrorEvent = { error: string };
 interface Recognition {
   lang: string;
@@ -25,19 +28,27 @@ function getCtor(): RecognitionCtor | undefined {
   // Masaüstü uygulamasında (Electron) tarayıcının konuşma tanıması çalışmaz (Google sunucusu gerekir):
   // desteklenmiyor say, ekranlar yazarak cevaplamaya düşsün. Yerel Whisper: docs/yol-haritasi/06-telaffuz.md
   if (navigator.userAgent.includes("Electron")) return undefined;
-  const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
+  const w = window as unknown as {
+    SpeechRecognition?: RecognitionCtor;
+    webkitSpeechRecognition?: RecognitionCtor;
+  };
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
 const noopSubscribe = () => () => {};
 
-
 /**
- * Tarayıcının konuşma tanıması (en-US). Konuşulanlar `onText` ile canlı olarak bildirilir:
+ * Tarayıcının konuşma tanıması (öğrenilen dilde: en-US, fr-FR ...). Konuşulanlar `onText` ile canlı olarak bildirilir:
  * `final` kesinleşmiş metin, `interim` henüz kesinleşmemiş kısım.
  */
 export function useSpeechRecognition(onText: (final: string, interim: string) => void) {
   const messages = useT().speech;
+  const lang = useTargetLanguage().bcp47;
+  const fill = useFillLang();
+  const fillRef = useRef(fill);
+  useEffect(() => {
+    fillRef.current = fill;
+  });
   const messagesRef = useRef(messages);
   useEffect(() => {
     messagesRef.current = messages;
@@ -66,7 +77,7 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
     finalRef.current = "";
 
     const rec = new Ctor();
-    rec.lang = "en-US";
+    rec.lang = lang;
     rec.continuous = true;
     rec.interimResults = true;
     rec.onresult = (e) => {
@@ -81,7 +92,7 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
     rec.onerror = (e) => {
       if (e.error !== "no-speech" && e.error !== "aborted") {
         const m = messagesRef.current;
-        setError(m.errors[e.error] ?? m.generic(e.error));
+        setError(fillRef.current(m.errors[e.error] ?? m.generic(e.error)));
       }
     };
     rec.onend = () => {
@@ -92,7 +103,7 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
     recRef.current = rec;
     rec.start();
     setListening(true);
-  }, []);
+  }, [lang]);
 
   const stop = useCallback(() => recRef.current?.stop(), []);
 

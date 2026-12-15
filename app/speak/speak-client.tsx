@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
+import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
+import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -174,6 +175,7 @@ function ChatView({
   onChange: (c: ConversationDTO) => void;
   onBack: () => void;
 }) {
+  const L = useFillLang();
   const t = useT().speak;
   const [text, setText] = useState("");
   const [pending, setPending] = useState<string | null>(null);
@@ -182,6 +184,7 @@ function ChatView({
   const [hintLoading, setHintLoading] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const keys = useTargetInput();
   const waitingForUser = conversation.messages.at(-1)?.role === "assistant";
 
   const tts = useSpeechSynthesis(voice);
@@ -225,7 +228,11 @@ function ChatView({
     setError(null);
     setHintLoading(true);
     try {
-      setHint(await api<Hint>(`/api/speak/conversations/${conversation.id}/hint`, { method: "POST" }));
+      setHint(
+        await api<Hint>(`/api/speak/conversations/${conversation.id}/hint`, {
+          method: "POST",
+        }),
+      );
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -312,11 +319,7 @@ function ChatView({
         <h1 className="font-bold">{title}</h1>
         {tts.supported && (
           <div className="ml-auto flex items-center gap-1 text-sm">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => tts.setAutoRead(!tts.autoRead)}
-            >
+            <Button variant="ghost" size="sm" onClick={() => tts.setAutoRead(!tts.autoRead)}>
               {tts.autoRead ? t.autoReadOn : t.autoReadOff}
             </Button>
             <select
@@ -332,6 +335,9 @@ function ChatView({
           </div>
         )}
       </header>
+      {tts.deviceVoiceMissing && (
+        <p className="bg-muted text-muted-foreground border-b px-3 py-2 text-xs">{t.noDeviceVoice}</p>
+      )}
 
       <div className="flex flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4">
         {conversation.messages.map((m, i) => (
@@ -349,34 +355,25 @@ function ChatView({
       <div className="flex flex-col gap-2 border-t p-3">
         {error && <ErrorBox message={error} />}
         {stt.error && <ErrorBox message={stt.error} />}
-        {hint && (
-          <HintPanel hint={hint} onUse={applySuggestion} onClose={() => setHint(null)} tts={tts} />
-        )}
+        {hint && <HintPanel hint={hint} onUse={applySuggestion} onClose={() => setHint(null)} tts={tts} />}
         {!hint && waitingForUser && !pending && (
-          <Button
-            variant="outline"
-            size="sm"
-            className="self-start"
-            onClick={askHint}
-            disabled={hintLoading}
-          >
+          <Button variant="outline" size="sm" className="self-start" onClick={askHint} disabled={hintLoading}>
             {hintLoading ? t.hintLoading : t.hint}
           </Button>
         )}
+        <TargetKeys inputRef={inputRef} input={keys} compact className="items-start" />
         <div className="flex items-end gap-2">
           <Textarea
             ref={inputRef}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setText(keys.transform(e.target.value))}
             onKeyDown={(e) => {
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
                 send();
               }
             }}
-            placeholder={
-              stt.listening ? t.listening : stt.supported ? t.placeholder : t.placeholderNoMic
-            }
+            placeholder={stt.listening ? L(t.listening) : stt.supported ? t.placeholder : t.placeholderNoMic}
             rows={2}
             className="min-h-12 resize-none"
             autoFocus
@@ -478,6 +475,7 @@ function FeedbackBox({
   onFlag: (mistakeId: number, flaggedWrong: boolean) => void;
   tts: TTS;
 }) {
+  const L = useFillLang();
   const t = useT().speak;
   const locale = useLocale();
   const native = useNativeLanguage();
@@ -533,9 +531,7 @@ function FeedbackBox({
 
           {feedback.betterVersion && (
             <div>
-              <p className="text-muted-foreground text-xs">
-                {usedNative ? t.sayItLikeThis : t.moreNatural}
-              </p>
+              <p className="text-muted-foreground text-xs">{usedNative ? L(t.sayItLikeThis) : t.moreNatural}</p>
               <p className="flex items-start gap-2 italic">
                 <span data-speak>{feedback.betterVersion}</span>
                 <SpeakButton text={feedback.betterVersion} tts={tts} />
@@ -634,13 +630,7 @@ function ErrorBox({ message }: { message: string }) {
 }
 
 /** Koç cevabına 👍/👎: modelin ileride eğitilmesi için etiket (PLAN.md "Kendini eğiten yapı"). */
-function RateButtons({
-  rating,
-  onRate,
-}: {
-  rating?: "good" | "bad";
-  onRate: (rating: "good" | "bad" | null) => void;
-}) {
+function RateButtons({ rating, onRate }: { rating?: "good" | "bad"; onRate: (rating: "good" | "bad" | null) => void }) {
   const t = useT().speak;
   const options = [
     { value: "good", icon: "👍", label: t.goodReply },

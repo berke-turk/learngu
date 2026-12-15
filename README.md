@@ -81,7 +81,18 @@ A 20–25 minute placement test (30 multiple-choice questions and 3 speaking que
 
 <p align="center"><img src="docs/images/en-setup.png" alt="Setup: native language and AI model" width="720" /></p>
 
-On first launch you pick your native language and an AI model. The app checks your graphics card and recommends **Qwen3 8B** or **4B**; it is downloaded once and then everything works offline. You can also use your own `.gguf` model or a Claude API key.
+On first launch you pick your native language and an AI model. The app checks your graphics card and recommends **Qwen3 8B** or **4B**; it is downloaded once and then everything works offline. You can also use your own `.gguf` model, a Claude API key, or **ChatGPT, Gemini or any OpenAI-compatible API** (OpenRouter, Ollama, LM Studio). Cloud APIs are paid per use and need internet, but give clearly better lessons and corrections than the local model, especially for the beta languages.
+
+### 👨‍👩‍👧 Profiles and new languages (beta)
+
+Several people can use the same computer: each **profile** has its own name, native language, target language, cards, lessons and progress (no password, made for families). Besides English you can now learn **French** and **Russian** — both are **beta**:
+
+- **French (beta):** lessons, readings, cards and all 52 conversation scenarios in French, with French-specific mistake types (le/la, du/de la, avoir/être, subjonctif, tu/vous) and an accent bar (é è à ç œ) for typing.
+- **Russian (beta):** everything above in Russian, plus a **Cyrillic alphabet course** (33 letters in 6 short steps), an on-screen Cyrillic keyboard and Latin → Cyrillic typing (privet → привет).
+- There is no placement test for these yet: you pick your level yourself.
+- Reading aloud uses your device's own French/Russian voice (on Windows: Settings → Time & language → Speech → Add voices). The local AI voice (Kokoro) is English only for now.
+
+Beta means newly added and less tested than English: the local model makes more mistakes in these languages (a cloud API such as Claude, ChatGPT or Gemini helps a lot). Please [open an issue](../../issues) when you see one.
 
 ## 🧭 How to use it
 
@@ -121,6 +132,7 @@ On first launch you pick your native language and an AI model. The app checks yo
 - There is only a Windows installer for now. macOS and Linux run from source; packaging contributions are welcome.
 - The interface is in English and Turkish (Turkish speakers get the Turkish UI, everyone else English); explanations are in 17 languages. Adding a new UI language is easy: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - The quality of the local model's explanations depends on the language: good in widely spoken languages such as Turkish, Spanish or German; for less common languages the 8B model or the Claude API is recommended.
+- French and Russian are in **beta**: the local model makes more mistakes in them than in English, there is no placement test, and reading aloud needs a French/Russian voice on your device.
 - The local 8B model sometimes produces a weak translation or an odd question. The quality checks catch most of them; you can flag the rest with "This question is wrong".
 
 ## Running from source

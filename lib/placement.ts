@@ -1,7 +1,8 @@
 import "server-only";
 import { callAI, callAITracked } from "@/lib/ai";
 import { addLabel } from "@/lib/ai-log";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getProfile } from "@/lib/profile";
 import { normalize } from "@/lib/lesson";
 import { markBlockCompleted } from "@/lib/study";
 import { getLocale, getNativeLanguageForAI } from "@/lib/i18n/server";
@@ -134,7 +135,7 @@ function capSpeakingLevel(level: SpeakingEval["level"], errors: number, words: n
 
 export async function submitPlacement(input: PlacementSubmitDTO): Promise<PlacementResultDTO> {
   const locale = await getLocale();
-  await getProfile(); // profil satırı yoksa oluşsun
+  const profile = await getProfile();
   const asked = QUESTIONS.filter((q) => Object.hasOwn(input.answers, q.id));
   if (asked.length < 10) throw new UserError("testIncomplete");
 
@@ -214,8 +215,9 @@ export async function submitPlacement(input: PlacementSubmitDTO): Promise<Placem
         type: g.q.topic,
         explanationTr: bankExplanation(g.q, locale),
         source: "placement",
+        profileId: profile.id,
       })),
-    ...(speaking?.corrections ?? []).map((c) => ({ ...c, source: "placement" })),
+    ...(speaking?.corrections ?? []).map((c) => ({ ...c, source: "placement", profileId: profile.id })),
   ];
 
   const result: PlacementResultDTO = {
@@ -248,7 +250,7 @@ export async function submitPlacement(input: PlacementSubmitDTO): Promise<Placem
   await db.$transaction([
     ...(mistakes.length ? [db.mistake.createMany({ data: mistakes })] : []),
     db.profile.update({
-      where: { id: 1 },
+      where: { id: profile.id },
       data: {
         cefrLevel: level,
         levelProgress: progress,

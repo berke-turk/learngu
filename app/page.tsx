@@ -3,15 +3,33 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { buttonVariants } from "@/components/ui/button";
+import { AlphabetHomeCard } from "@/app/alphabet/alphabet-home-card";
+import { BetaBadge } from "@/components/beta-badge";
 import { BlockIcon } from "@/components/block-icon";
+import { LangBadge } from "@/components/lang-badge";
 import { Logo } from "@/components/logo";
 import { Card, CardContent } from "@/components/ui/card";
 import { getProvider } from "@/lib/ai";
 import { getToday, type TodayBlock } from "@/lib/dashboard";
 import { needsSetup } from "@/lib/settings";
 import { INTL_LOCALE, messagesFor, type Messages } from "@/lib/i18n";
-import { getLocale, getSavedNativeLanguage } from "@/lib/i18n/server";
+import { getLocale } from "@/lib/i18n/server";
+import { getActiveProfile } from "@/lib/profile";
+import { getTargetLanguage } from "@/lib/target-languages";
 import { cn } from "@/lib/utils";
+
+const ISSUES_URL = "https://github.com/berke-turk/learngu/issues";
+
+function languageName(code: string, locale: keyof typeof INTL_LOCALE) {
+  try {
+    const n = new Intl.DisplayNames([INTL_LOCALE[locale]], {
+      type: "language",
+    }).of(code);
+    return n ? n.charAt(0).toLocaleUpperCase(INTL_LOCALE[locale]) + n.slice(1) : null;
+  } catch {
+    return null;
+  }
+}
 
 export default function TodayPage() {
   return (
@@ -25,16 +43,26 @@ export default function TodayPage() {
 
 async function Today() {
   await connection(); // her istekte güncel veri
+  const profile = await getActiveProfile();
+  // Profil yoksa ya da ana dili seçilmemiş eski bir profilse önce profil ekranı
+  if (!profile) redirect("/profiles?new=1");
+  if (!profile.nativeLanguage) redirect(`/profiles?edit=${profile.id}`);
   // İlk açılış: yapay zekâ modeli yoksa önce kurulum ekranı
-  if (needsSetup() || !(await getSavedNativeLanguage())) redirect("/setup");
+  if (needsSetup()) redirect("/setup");
   const t = await getToday();
   // İlk açılışta seviye testi (PLAN.md "Ekranlar"): yapılmadıysa ya da atlanmadıysa oraya git.
   if (!t.placementDone) redirect("/placement");
   const locale = await getLocale();
   const m = messagesFor(locale);
+  const target = getTargetLanguage(profile.targetLanguage);
+  const targetName = languageName(target.code, locale) ?? target.native;
 
   const now = new Date(t.date);
-  const date = now.toLocaleDateString(INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" });
+  const date = now.toLocaleDateString(INTL_LOCALE[locale], {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
   const pct = t.plannedMinutes ? Math.round((t.doneMinutes / t.plannedMinutes) * 100) : 0;
   const hour = now.getHours();
   const greeting = m.today.greeting(hour);
@@ -44,7 +72,21 @@ async function Today() {
       <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-4 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <Logo className="mb-3" markClassName="size-7" />
+            <div className="mb-3 flex items-center gap-2">
+              <Logo markClassName="size-7" />
+              <Link
+                href="/profiles"
+                title={m.profiles.switch}
+                className="bg-card/70 ring-foreground/10 hover:bg-accent inline-flex max-w-44 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-sm font-semibold ring-1 transition-colors"
+              >
+                <span aria-hidden className="text-base leading-none">
+                  {profile.avatar}
+                </span>
+                <span className="truncate">{profile.name || m.profiles.unnamed}</span>
+                <LangBadge code={target.code} />
+                {target.beta && <BetaBadge />}
+              </Link>
+            </div>
             <p className="text-muted-foreground text-sm capitalize">{date}</p>
             <h1 className="text-3xl font-extrabold">{greeting} 👋</h1>
           </div>
@@ -60,7 +102,11 @@ async function Today() {
               className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
             >
               {t.level}
-              {t.nextLevel && <span className="text-muted-foreground font-medium">→ {t.nextLevel} {m.common.percent(t.levelProgress)}</span>}
+              {t.nextLevel && (
+                <span className="text-muted-foreground font-medium">
+                  → {t.nextLevel} {m.common.percent(t.levelProgress)}
+                </span>
+              )}
             </Link>
           </div>
         </div>
@@ -71,7 +117,8 @@ async function Today() {
             <div className="flex min-w-0 flex-1 flex-col gap-3">
               <div>
                 <p className="text-lg font-bold">
-                  {t.doneMinutes} <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
+                  {t.doneMinutes}{" "}
+                  <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
                 </p>
                 <p className="text-muted-foreground text-sm">
                   {t.remainingMinutes > 0
@@ -81,7 +128,8 @@ async function Today() {
               </div>
               {t.next?.href ? (
                 <Link href={t.next.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-fit")}>
-                  <BlockIcon block={t.next.key} className="size-4" /> {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
+                  <BlockIcon block={t.next.key} className="size-4" />{" "}
+                  {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
                 </Link>
               ) : (
                 <p className="text-sm">{m.today.blocksDone}</p>
@@ -90,6 +138,18 @@ async function Today() {
           </CardContent>
         </Card>
       </section>
+
+      {target.beta && (
+        <p className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+          <BetaBadge className="mr-1.5 align-middle" />
+          {m.profiles.betaNote(targetName)}{" "}
+          <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {m.profiles.betaReport}
+          </a>
+        </p>
+      )}
+
+      {target.alphabetCourse && <AlphabetHomeCard profileId={profile.id} />}
 
       <h2 className="mt-2 text-lg font-bold">{m.today.program}</h2>
       <ol className="grid gap-3 sm:grid-cols-2">
@@ -102,7 +162,7 @@ async function Today() {
 
       <p className="text-muted-foreground text-center text-xs">
         <Link href="/setup" className="underline">
-          {getProvider() === "local" ? m.today.aiLocal : m.today.aiClaude}
+          {getProvider() === "local" ? m.today.aiLocal : getProvider() === "openai" ? m.today.aiApi : m.today.aiClaude}
         </Link>{" "}
         ·{" "}
         <Link href="/placement" className="underline">
@@ -154,7 +214,10 @@ const STATUS_CLASS: Record<TodayBlock["status"], string> = {
 };
 
 function BlockRow({ block: b, index, isNext, m }: { block: TodayBlock; index: number; isNext: boolean; m: Messages }) {
-  const status = { label: m.today.status[b.status], className: STATUS_CLASS[b.status] };
+  const status = {
+    label: m.today.status[b.status],
+    className: STATUS_CLASS[b.status],
+  };
   const pct = b.status === "done" ? 100 : Math.min(100, Math.round((b.minutesDone / b.minutes) * 100));
   const content = (
     <div
@@ -167,7 +230,10 @@ function BlockRow({ block: b, index, isNext, m }: { block: TodayBlock; index: nu
     >
       <span
         className="flex size-12 shrink-0 items-center justify-center rounded-xl"
-        style={{ background: `color-mix(in oklch, ${b.color} 16%, transparent)`, color: b.color }}
+        style={{
+          background: `color-mix(in oklch, ${b.color} 16%, transparent)`,
+          color: b.color,
+        }}
         aria-hidden
       >
         <BlockIcon block={b.key} className="size-6" />

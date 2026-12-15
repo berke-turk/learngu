@@ -16,7 +16,8 @@ import { cn } from "@/lib/utils";
 type Choice = { id: string; label: string; description: string; sizeGB: number };
 type SetupState = {
   needsSetup: boolean;
-  provider: "local" | "anthropic";
+  provider: "local" | "anthropic" | "openai";
+  api: { preset: "openai" | "gemini" | "custom"; baseUrl: string; model: string; hasKey: boolean };
   modelFile: string | null;
   hardware: { gpu: string | null; vramGB: number; ramGB: number; recommended: string };
   choices: Choice[];
@@ -141,7 +142,11 @@ export function SetupClient() {
               <CardContent className="flex flex-col items-start gap-3">
                 <p className="font-semibold">
                   {t.ready}{" "}
-                  {state.provider === "anthropic" ? t.readyClaude : t.readyLocal(state.modelFile ?? "")}
+                  {state.provider === "anthropic"
+                    ? t.readyClaude
+                    : state.provider === "openai"
+                      ? t.readyApi(state.api.model)
+                      : t.readyLocal(state.modelFile ?? "")}
                 </p>
                 <Link href="/" className={buttonVariants({ size: "lg" })}>
                   {t.start}
@@ -160,7 +165,8 @@ export function SetupClient() {
             <Card>
               <CardContent className="flex flex-col gap-3">
                 <p className="font-semibold">
-                  {status === "downloading" && t.downloading(state.choices.find((c) => c.id === d?.modelId)?.label ?? "")}
+                  {status === "downloading" &&
+                    t.downloading(state.choices.find((c) => c.id === d?.modelId)?.label ?? "")}
                   {status === "voice" && t.preparingVoice}
                   {status === "done" && t.done}
                   {status === "error" && t.failed}
@@ -175,7 +181,8 @@ export function SetupClient() {
                   <div className="bg-primary h-full rounded-full transition-[width]" style={{ width: `${pct}%` }} />
                 </div>
                 <p className="text-muted-foreground text-sm">
-                  {common.percent(pct)} · {gb(d!.downloadedBytes)} / {gb(d!.totalBytes)} GB {eta(t, d?.etaSeconds) && `· ${eta(t, d?.etaSeconds)}`}
+                  {common.percent(pct)} · {gb(d!.downloadedBytes)} / {gb(d!.totalBytes)} GB{" "}
+                  {eta(t, d?.etaSeconds) && `· ${eta(t, d?.etaSeconds)}`}
                 </p>
                 {status === "error" && <p className="text-destructive text-sm">{d?.error}</p>}
                 <div className="flex gap-2">
@@ -195,11 +202,7 @@ export function SetupClient() {
                     </Link>
                   )}
                 </div>
-                {status === "downloading" && (
-                  <p className="text-muted-foreground text-xs">
-                    {t.closeHint}
-                  </p>
-                )}
+                {status === "downloading" && <p className="text-muted-foreground text-xs">{t.closeHint}</p>}
               </CardContent>
             </Card>
           ) : (
@@ -220,7 +223,9 @@ export function SetupClient() {
                     <span
                       className={cn(
                         "mt-1 size-4 shrink-0 rounded-full border-2",
-                        choice === c.id ? "border-primary bg-primary shadow-[inset_0_0_0_3px_var(--card)]" : "border-muted-foreground/40",
+                        choice === c.id
+                          ? "border-primary bg-primary shadow-[inset_0_0_0_3px_var(--card)]"
+                          : "border-muted-foreground/40",
                       )}
                     />
                     <span className="flex flex-col gap-0.5">
@@ -244,9 +249,7 @@ export function SetupClient() {
               >
                 {status === "canceled" ? t.continueDownload : t.download}
               </Button>
-              <p className="text-muted-foreground text-xs">
-                {t.source}
-              </p>
+              <p className="text-muted-foreground text-xs">{t.source}</p>
             </>
           )}
 
@@ -321,16 +324,112 @@ function Advanced({
               {t.save}
             </Button>
           </div>
-          <p className="text-muted-foreground text-xs">
-            {t.keyHelp}
-          </p>
-          {state.provider === "anthropic" && state.modelFile && (
-            <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => send({ action: "local" })}>
-              {t.backToLocal(state.modelFile)}
-            </Button>
-          )}
+          <p className="text-muted-foreground text-xs">{t.keyHelp}</p>
         </form>
+
+        <ApiForm state={state} busy={busy} send={send} />
+
+        {state.provider !== "local" && state.modelFile && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="self-start"
+            onClick={() => send({ action: "local" })}
+          >
+            {t.backToLocal(state.modelFile)}
+          </Button>
+        )}
       </div>
     </details>
+  );
+}
+
+const API_PRESETS = {
+  openai: { label: "ChatGPT (OpenAI)", model: "gpt-5-mini", keyUrl: "platform.openai.com" },
+  gemini: { label: "Gemini (Google)", model: "gemini-2.5-flash", keyUrl: "aistudio.google.com" },
+  custom: { label: "OpenAI uyumlu / OpenAI-compatible", model: "", keyUrl: "" },
+} as const;
+
+/** ChatGPT, Gemini ya da OpenAI uyumlu başka bir API (OpenRouter, Ollama, LM Studio...). */
+function ApiForm({
+  state,
+  busy,
+  send,
+}: {
+  state: SetupState;
+  busy: boolean;
+  send: (body: Record<string, string>) => Promise<void>;
+}) {
+  const t = useT().setup;
+  const saved = state.provider === "openai";
+  const [preset, setPreset] = useState<keyof typeof API_PRESETS>(saved ? state.api.preset : "openai");
+  const [model, setModel] = useState((saved && state.api.model) || API_PRESETS[preset].model);
+  const [baseUrl, setBaseUrl] = useState(state.api.preset === "custom" ? state.api.baseUrl : "");
+  const [key, setKey] = useState("");
+  const active = state.provider === "openai" && state.api.preset === preset;
+  const p = API_PRESETS[preset];
+
+  return (
+    <form
+      className="flex flex-col gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void send({ action: "openai", preset, model, baseUrl, key }).then(() => setKey(""));
+      }}
+    >
+      <p className="text-sm font-medium">{t.apiLabel}</p>
+      <div className="flex flex-wrap gap-2">
+        {(Object.keys(API_PRESETS) as (keyof typeof API_PRESETS)[]).map((id) => (
+          <Button
+            key={id}
+            type="button"
+            size="sm"
+            variant={preset === id ? "default" : "outline"}
+            onClick={() => {
+              setPreset(id);
+              setModel(state.api.preset === id && state.api.model ? state.api.model : API_PRESETS[id].model);
+            }}
+          >
+            {API_PRESETS[id].label}
+          </Button>
+        ))}
+      </div>
+      {preset === "custom" && (
+        <Input
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder="https://openrouter.ai/api/v1 · http://localhost:11434/v1"
+          aria-label={t.apiBaseUrl}
+          spellCheck={false}
+        />
+      )}
+      <Input
+        value={model}
+        onChange={(e) => setModel(e.target.value)}
+        placeholder={t.apiModel}
+        aria-label={t.apiModel}
+        spellCheck={false}
+      />
+      <div className="flex gap-2">
+        <Input
+          type="password"
+          value={key}
+          onChange={(e) => setKey(e.target.value)}
+          placeholder={active && state.api.hasKey ? t.apiKeySaved : t.apiKey}
+          aria-label={t.apiKey}
+          autoComplete="off"
+          spellCheck={false}
+        />
+        <Button
+          type="submit"
+          variant="outline"
+          disabled={busy || !model.trim() || (preset === "custom" && !baseUrl.trim())}
+        >
+          {t.save}
+        </Button>
+      </div>
+      <p className="text-muted-foreground text-xs">{t.apiHelp(p.keyUrl)}</p>
+    </form>
   );
 }

@@ -1,4 +1,6 @@
-// İngilizce Koçu veri modeli — tek kullanıcı, userId yok. Bkz. PLAN.md "Veri modeli".
+// Learngu veri modeli. Bir bilgisayarda birden çok yerel profil olabilir (parolasız; ör. aile).
+// Öğrenme verisi (kart, hata, ders, okuma, sohbet, çalışma süresi) profile aittir; yapay zekâ kayıtları
+// (AiCall) ve kurulum ayarları (model, ses) cihaza aittir. Bkz. docs/yol-haritasi/10-profiller-ve-hedef-dil.md
 
 generator client {
   provider = "prisma-client"
@@ -9,9 +11,14 @@ datasource db {
   provider = "sqlite"
 }
 
-/// Seviye ve ayarlar (tek satır, id = 1)
+/// Yerel profil: bir kişi + bir dil çifti (ör. "Berke · İngilizce", "Berke · Fransızca").
+/// Seviye, seri ve hedefler profile özeldir. Aktif profil çerezde tutulur (lib/profile.ts).
 model Profile {
-  id               Int       @id @default(1)
+  id               Int       @id @default(autoincrement())
+  name             String    @default("") // boşsa arayüz "Profilim" gösterir (eski tek profil)
+  avatar           String    @default("🙂") // tek emoji
+  nativeLanguage   String? // ana dil kodu (lib/languages.ts)
+  targetLanguage   String    @default("en") // öğrenilen dil (lib/target-languages.ts)
   cefrLevel        String    @default("A2") // A1..C2
   levelProgress    Int       @default(0) // 0–100, bir sonraki seviyeye ilerleme
   dailyGoalMinutes Int       @default(180)
@@ -20,13 +27,22 @@ model Profile {
   placementDone    Boolean   @default(false)
   placementAt      DateTime?
   placementResult  String? // JSON: son seviye testinin sonucu (lib/placement-types.ts)
-  nativeLanguage   String? // ana dil kodu (lib/languages.ts); boşsa kurulum ekranı sorar
+  lastUsedAt       DateTime  @default(now())
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
+
+  sessions      StudySession[]
+  mistakes      Mistake[]
+  cards         Card[]
+  conversations Conversation[]
+  lessons       Lesson[]
+  readings      Reading[]
 }
 
 /// Günlük çalışma kaydı
 model StudySession {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id        Int      @id @default(autoincrement())
   date      String // YYYY-MM-DD (yerel gün)
   block     String // vocab | lesson | listening | speaking | writing | test
@@ -34,12 +50,14 @@ model StudySession {
   completed Boolean  @default(false)
   createdAt DateTime @default(now())
 
-  @@unique([date, block])
-  @@index([date])
+  @@unique([profileId, date, block])
+  @@index([profileId, date])
 }
 
 /// Hata kaydı — öğrenme motorunun girdisi
 model Mistake {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id             Int      @id @default(autoincrement())
   original       String
   corrected      String
@@ -51,14 +69,16 @@ model Mistake {
   aiCallId       Int? // hatayı üreten yapay zekâ çağrısı (AiCall)
   createdAt      DateTime @default(now())
 
-  @@index([type, createdAt])
+  @@index([profileId, type, createdAt])
 }
 
 /// Kelime kartı + FSRS durumu (ts-fsrs Card alanları)
 model Card {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id            Int       @id @default(autoincrement())
   front         String // kelime / ifade
-  back          String // Türkçe anlam
+  back          String // ana dildeki anlam
   example       String    @default("")
   /// Örnek cümlenin ana dildeki çevirisi ("Tr" eki tarihsel); null henüz üretilmedi, "" örnek yok
   exampleTr     String?
@@ -80,12 +100,14 @@ model Card {
   firstReviewedAt DateTime?
   createdAt     DateTime  @default(now())
 
-  @@unique([front])
-  @@index([due])
+  @@unique([profileId, front])
+  @@index([profileId, due])
 }
 
 /// Konuşma oturumu
 model Conversation {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id              Int      @id @default(autoincrement())
   scenario        String
   messages        String   @default("[]") // JSON
@@ -97,6 +119,8 @@ model Conversation {
 
 /// Üretilen günlük ders
 model Lesson {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id        Int      @id @default(autoincrement())
   date      String // YYYY-MM-DD
   topic     String
@@ -105,11 +129,13 @@ model Lesson {
   aiCallId  Int? // dersi üreten yapay zekâ çağrısı (AiCall)
   createdAt DateTime @default(now())
 
-  @@index([date])
+  @@index([profileId, date])
 }
 
 /// Dinleme + okuma: seviyeye göre üretilen metin ve anlama soruları
 model Reading {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id        Int      @id @default(autoincrement())
   date      String // YYYY-MM-DD
   level     String // üretildiği andaki CEFR seviyesi
@@ -119,7 +145,7 @@ model Reading {
   aiCallId  Int? // metni üreten yapay zekâ çağrısı (AiCall)
   createdAt DateTime @default(now())
 
-  @@index([date])
+  @@index([profileId, date])
 }
 
 /// Her yapay zekâ çağrısı: ileride modeli eğitmek için ham veri (PLAN.md "Kendini eğiten yapı")

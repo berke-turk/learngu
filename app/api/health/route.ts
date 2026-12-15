@@ -1,16 +1,18 @@
 import { connection } from "next/server";
 import { getProvider } from "@/lib/ai";
 import { anthropicKeySetting } from "@/lib/settings";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getActiveProfile } from "@/lib/profile";
 
 // Kurulum kontrolü: veritabanı erişilebilir mi, API anahtarı tanımlı mı?
 export async function GET() {
   await connection();
-  const profile = await getProfile();
-  const [cards, mistakes] = await Promise.all([db.card.count(), db.mistake.count()]);
+  const profile = await getActiveProfile();
+  const where = { profileId: profile?.id ?? -1 };
+  const [cards, mistakes, profiles] = await Promise.all([db.card.count({ where }), db.mistake.count({ where }), db.profile.count()]);
   return Response.json({
     ok: true,
-    db: { cefrLevel: profile.cefrLevel, cards, mistakes },
+    db: { profiles, cefrLevel: profile?.cefrLevel ?? null, cards, mistakes },
     aiProvider: getProvider(),
     anthropicKeySet: Boolean(anthropicKeySetting()),
   });

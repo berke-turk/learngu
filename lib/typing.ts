@@ -15,6 +15,11 @@ export function normalizeChar(c: string): string {
     .replace(/ /g, " ");
 }
 
+/** Aksanları kaldırır (é → e, ç → c, ё → е). */
+export function stripAccents(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/ß/g, "ss");
+}
+
 export function normalize(s: string): string {
   return [...s.trim().replace(/\s+/g, " ")].map(normalizeChar).join("");
 }
@@ -68,6 +73,8 @@ export function isSpellingSlip(expected: string, typed: string): boolean {
   const e = normalize(expected);
   const t = normalize(typed);
   if (!t || t === e) return false;
+  // Yalnızca aksanlar eksik ("cafe" → "café"): kelime biliniyor, yazım hatası
+  if (stripAccents(e) === stripAccents(t)) return true;
   const dist = editDistance(e, t);
   return dist <= 2 && dist < [...e].length / 2;
 }

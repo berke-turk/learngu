@@ -1,5 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { AIError } from "@/lib/ai";
+import { Prisma } from "@/lib/generated/prisma/client";
 import { getT } from "@/lib/i18n/server";
 import { UserError } from "@/lib/user-error";
 
@@ -13,6 +14,10 @@ export async function errorResponse(err: unknown) {
   if (err instanceof UserError) {
     message = e[err.key];
     status = err.status;
+  } else if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+    // Kayıt yok ya da başka bir profile ait (where: { id, profileId })
+    message = e.notFound;
+    status = 404;
   } else if (err instanceof AIError) {
     message = { config: e.noApiKey, refusal: e.refusal, max_tokens: e.maxTokens, parse: e.parse }[err.kind];
     status = err.kind === "config" ? 503 : 502;

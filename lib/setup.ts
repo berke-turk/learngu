@@ -2,7 +2,8 @@ import "server-only";
 import fs from "node:fs";
 import os from "node:os";
 import { getSharedLlama } from "@/lib/ai-local";
-import { MODELS_DIR, aiProviderSetting, localModelPathSetting, needsSetup, writeSettings } from "@/lib/settings";
+import { OPENAI_PRESETS } from "@/lib/ai-openai";
+import { MODELS_DIR, aiProviderSetting, localModelPathSetting, needsSetup, openAISettings, writeSettings } from "@/lib/settings";
 import { prepareTTS } from "@/lib/tts";
 import { UserError } from "@/lib/user-error";
 
@@ -71,6 +72,10 @@ export async function getSetupState() {
   return {
     needsSetup: needsSetup(),
     provider: aiProviderSetting(),
+    api: (() => {
+      const o = openAISettings();
+      return { preset: o.preset, baseUrl: o.baseUrl, model: o.model, hasKey: Boolean(o.key) };
+    })(),
     modelFile: modelPath ? modelPath.split(/[\\/]/).pop() : null,
     hardware: await getHardware(),
     choices: MODEL_CHOICES,
@@ -145,6 +150,25 @@ export function setAnthropicKey(key: string) {
   const k = key.trim();
   if (!/^sk-ant-[\w-]{20,}$/.test(k)) throw new UserError("notClaudeKey");
   writeSettings({ provider: "anthropic", anthropicKey: k });
+}
+
+/** OpenAI uyumlu API (ChatGPT, Gemini, OpenRouter, Ollama...). Anahtar boş bırakılırsa eskisi kalır. */
+export function setOpenAI(input: { preset?: string; baseUrl?: string; model?: string; key?: string }) {
+  const preset = (["openai", "gemini", "custom"] as const).find((p) => p === input.preset) ?? "custom";
+  const baseUrl = (preset === "custom" ? String(input.baseUrl ?? "") : OPENAI_PRESETS[preset].baseUrl).trim();
+  const model = String(input.model ?? "").trim() || OPENAI_PRESETS[preset].model;
+  const key = String(input.key ?? "").trim();
+  if (!/^https?:\/\/\S+$/.test(baseUrl) || !model) throw new UserError("badApiConfig");
+  const prev = openAISettings();
+  // Hazır sağlayıcılarda anahtar zorunlu (yerel sunucularda gerekmeyebilir)
+  if (preset !== "custom" && !key && !(prev.key && prev.preset === preset)) throw new UserError("badApiConfig");
+  writeSettings({
+    provider: "openai",
+    openaiPreset: preset,
+    openaiBaseUrl: baseUrl,
+    openaiModel: model,
+    ...(key ? { openaiKey: key } : prev.preset === preset ? {} : { openaiKey: "" }),
+  });
 }
 
 /** Sağlayıcıyı tekrar yerel modele çevir (model dosyası varsa). */

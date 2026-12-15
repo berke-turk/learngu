@@ -22,11 +22,16 @@ export const HF_CACHE_DIR = process.env.LEARNGU_DATA_DIR
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
 export type Settings = {
-  provider?: "local" | "anthropic";
+  provider?: "local" | "anthropic" | "openai";
   /** Yerel GGUF modelinin tam yolu */
   localModelPath?: string;
   /** Claude API anahtarı (yalnızca bu bilgisayarda, düz metin olarak saklanır) */
   anthropicKey?: string;
+  /** OpenAI uyumlu API (ChatGPT, Gemini, OpenRouter, Ollama...): hazır ayar, adres, model, anahtar */
+  openaiPreset?: "openai" | "gemini" | "custom";
+  openaiBaseUrl?: string;
+  openaiModel?: string;
+  openaiKey?: string;
 };
 
 export function readSettings(): Settings {
@@ -44,9 +49,20 @@ export function writeSettings(patch: Settings) {
   return next;
 }
 
-export function aiProviderSetting(): "local" | "anthropic" {
+export function aiProviderSetting(): "local" | "anthropic" | "openai" {
   const p = readSettings().provider ?? process.env.AI_PROVIDER;
-  return p === "anthropic" ? "anthropic" : "local";
+  return p === "anthropic" || p === "openai" ? p : "local";
+}
+
+/** OpenAI uyumlu API ayarları (.env: OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_API_KEY). */
+export function openAISettings() {
+  const s = readSettings();
+  return {
+    preset: s.openaiPreset ?? "custom",
+    baseUrl: s.openaiBaseUrl || process.env.OPENAI_BASE_URL || "",
+    model: s.openaiModel || process.env.OPENAI_MODEL || "",
+    key: s.openaiKey || process.env.OPENAI_API_KEY || "",
+  };
 }
 
 export function localModelPathSetting(): string | undefined {
@@ -60,6 +76,10 @@ export function anthropicKeySetting(): string | undefined {
 /** Yapay zekâ kullanıma hazır değilse kurulum ekranı gösterilir. */
 export function needsSetup(): boolean {
   if (aiProviderSetting() === "anthropic") return !anthropicKeySetting() && !process.env.ANTHROPIC_AUTH_TOKEN;
+  if (aiProviderSetting() === "openai") {
+    const o = openAISettings();
+    return !o.baseUrl || !o.model;
+  }
   const modelPath = localModelPathSetting();
   return !modelPath || !fs.existsSync(/*turbopackIgnore: true*/ modelPath);
 }

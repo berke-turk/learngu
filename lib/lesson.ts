@@ -2,7 +2,9 @@ import "server-only";
 import { callAI, callAITracked } from "@/lib/ai";
 import { addLabel, removeLabel } from "@/lib/ai-log";
 import { dayKey } from "@/lib/dates";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getProfile, getProfileId, getTargetPack } from "@/lib/profile";
+import { targetPack } from "@/lib/prompts/target";
 import { getWeakTopicScores } from "@/lib/learning";
 import { markBlockCompleted } from "@/lib/study";
 import type { AnswerResult, LessonDTO, LessonStateDTO, TopicOption } from "@/lib/lesson-types";
@@ -25,26 +27,12 @@ import type { Lesson } from "@/lib/generated/prisma/client";
 import { UserError } from "@/lib/user-error";
 
 /**
- * Ders konusu olabilecek hata türleri (gramer ve kalıplar).
+ * Ders konusu olabilecek hata türleri: hedef dilin paketinden (lib/prompts/target.ts lessonTopics).
  * Sıra, hiç hata kaydı yokken izlenecek müfredat sırasıdır (A2 → B2).
  */
-export const LESSON_TOPICS: MistakeType[] = [
-  "past_simple",
-  "present_perfect",
-  "articles",
-  "prepositions",
-  "questions",
-  "verb_tenses",
-  "plurals_countables",
-  "modals",
-  "subject_verb_agreement",
-  "word_order",
-  "gerund_infinitive",
-  "conditionals",
-  "pronouns",
-  "collocations",
-  "register",
-];
+async function lessonTopics(): Promise<MistakeType[]> {
+  return Object.keys((await getTargetPack()).lessonTopics) as MistakeType[];
+}
 
 /** flags: kullanıcının "Bu soru hatalı" diye işaretlediği alıştırmalar. */
 type StoredContent = { draft: LessonDraft; answers: Record<number, AnswerResult>; flags?: number[] };
@@ -80,7 +68,7 @@ async function toDTO(l: Lesson): Promise<LessonDTO> {
 async function getTopicOptions(): Promise<TopicOption[]> {
   const scores = new Map((await getWeakTopicScores()).map((s) => [s.type, s.score]));
   const locale = await getLocale();
-  return LESSON_TOPICS.map((type, i) => ({ type, label: mistakeLabel(type, locale), score: scores.get(type) ?? 0, i }))
+  return (await lessonTopics()).map((type, i) => ({ type, label: mistakeLabel(type, locale), score: scores.get(type) ?? 0, i }))
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .map(({ type, label, score }) => ({ type, label, score: Math.round(score * 10) / 10 }));
 }
@@ -91,40 +79,48 @@ async function getTopicOptions(): Promise<TopicOption[]> {
  */
 async function pickTopic(options: TopicOption[]): Promise<string> {
   if ((options[0]?.score ?? 0) > 0) return options[0].type;
-  const recent = await db.lesson.findMany({ orderBy: { createdAt: "desc" }, take: 30, select: { topic: true } });
+  const recent = await db.lesson.findMany({
+    where: { profileId: await getProfileId() },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: { topic: true },
+  });
   const taught = recent.map((r) => r.topic);
-  const fresh = LESSON_TOPICS.find((t) => !taught.includes(t));
+  const topics = await lessonTopics();
+  const fresh = topics.find((t) => !taught.includes(t));
   if (fresh) return fresh;
   // Hepsi işlendiyse en eski işleneni seç
-  return [...LESSON_TOPICS].sort((a, b) => taught.indexOf(b) - taught.indexOf(a))[0];
+  return [...topics].sort((a, b) => taught.indexOf(b) - taught.indexOf(a))[0];
 }
 
 export async function getLessonState(): Promise<LessonStateDTO> {
   const [lesson, topics] = await Promise.all([
-    db.lesson.findFirst({ where: { date: dayKey() }, orderBy: { createdAt: "desc" } }),
+    db.lesson.findFirst({ where: { profileId: await getProfileId(), date: dayKey() }, orderBy: { createdAt: "desc" } }),
     getTopicOptions(),
   ]);
   return { lesson: lesson ? await toDTO(lesson) : null, suggestedTopic: await pickTopic(topics), topics };
 }
 
 export async function getLesson(id: number) {
-  return toDTO(await db.lesson.findUniqueOrThrow({ where: { id } }));
+  return toDTO(await db.lesson.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } }));
 }
 
 /** Yeni ders üret ve kaydet. Konu verilmezse günün zayıf konusu seçilir. */
 export async function createLesson(topic?: string) {
   const options = await getTopicOptions();
-  const chosen = topic && LESSON_TOPICS.includes(topic as MistakeType) ? topic : await pickTopic(options);
+  const chosen = topic && (await lessonTopics()).includes(topic as MistakeType) ? topic : await pickTopic(options);
   const [profile, recentCards] = await Promise.all([
     getProfile(),
-    db.card.findMany({ orderBy: { createdAt: "desc" }, take: 30, select: { front: true } }),
+    db.card.findMany({ where: { profileId: await getProfileId() }, orderBy: { createdAt: "desc" }, take: 30, select: { front: true } }),
   ]);
+  const target = targetPack(profile.targetLanguage);
 
   const { system, prompt } = buildLessonPrompt({
     topic: chosen,
     cefrLevel: profile.cefrLevel,
     recentWords: recentCards.map((c) => c.front),
     lang: getLanguage(profile.nativeLanguage),
+    target,
   });
   const { data, callId } = await callAITracked(prompt, LessonSchema, {
     system,
@@ -133,7 +129,7 @@ export async function createLesson(topic?: string) {
     maxTokens: 4500,
     task: "lesson.generate",
   });
-  const { draft, reasons, source, corrected, dropped, rewritten } = await ensureLessonQuality(data, { system, prompt }, profile.nativeLanguage ?? "tr");
+  const { draft, reasons, source, corrected, dropped, rewritten } = await ensureLessonQuality(data, { system, prompt }, profile.nativeLanguage ?? "tr", target);
   if (reasons.length) {
     // Tek etiket (dışa aktarma tek "bad" etiketin düzeltmesini kullanır). Düzeltilmiş hal tam ve
     // sorunsuzsa aynı girdinin doğru cevabı olarak saklanır.
@@ -146,6 +142,7 @@ export async function createLesson(topic?: string) {
 
   const lesson = await db.lesson.create({
     data: {
+      profileId: profile.id,
       date: dayKey(),
       topic: chosen,
       aiCallId: callId,
@@ -232,6 +229,7 @@ async function answerFeedback(exercise: string, given: string, answer: string, r
     ruleTr,
     topic,
     lang: await getNativeLanguageForAI(),
+    target: await getTargetPack(),
   });
   try {
     const { feedbackTr } = await callAI(prompt, AnswerFeedbackSchema, {
@@ -249,7 +247,8 @@ async function answerFeedback(exercise: string, given: string, answer: string, r
 
 /** Bir alıştırmayı değerlendir; yanlışsa Mistake kaydı oluştur. Güncel dersi döndürür. */
 export async function answerExercise(lessonId: number, index: number, given: string): Promise<LessonDTO> {
-  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId } });
+  const profileId = await getProfileId();
+  const lesson = await db.lesson.findUniqueOrThrow({ where: { id: lessonId, profileId } });
   const content = parseContent(lesson);
   const ex = content.draft.exercises[index];
   if (!ex) throw new UserError("notFound", 404);
@@ -278,6 +277,7 @@ export async function answerExercise(lessonId: number, index: number, given: str
       reference: ex.answer,
       learnerSentence,
       lang: await getNativeLanguageForAI(),
+      target: await getTargetPack(),
       topic: lesson.topic,
     });
     const check = await callAI(prompt, AnswerCheckSchema, { system, model: "fast", maxTokens: 600, task: "lesson.check" });
@@ -300,6 +300,7 @@ export async function answerExercise(lessonId: number, index: number, given: str
   if (!result.correct) {
     await db.mistake.create({
       data: {
+        profileId,
         original: isSentence ? value : fillBlank(ex.prompt, value || "___"),
         corrected: isSentence ? (result.corrected ?? ex.answer) : fillBlank(ex.prompt, ex.answer),
         type: lesson.topic,
@@ -339,8 +340,9 @@ export async function answerExercise(lessonId: number, index: number, given: str
  * Dersi üreten çağrıya kullanıcı etiketi eklenir; bu sorudan doğan hata kaydı zayıf konu puanına sayılmaz.
  */
 export async function flagExercise(lessonId: number, index: number, flagged: boolean): Promise<LessonDTO> {
+  const profileId = await getProfileId();
   const updated = await db.$transaction(async (tx) => {
-    const lesson = await tx.lesson.findUniqueOrThrow({ where: { id: lessonId } });
+    const lesson = await tx.lesson.findUniqueOrThrow({ where: { id: lessonId, profileId } });
     const content = parseContent(lesson);
     if (!content.draft.exercises[index]) throw new UserError("notFound", 404);
     const flags = new Set(content.flags);
@@ -370,7 +372,7 @@ export async function flagExercise(lessonId: number, index: number, flagged: boo
     const correctSentence = ex.kind === "translate" ? null : fillBlank(ex.prompt, ex.answer);
     const answer = content.answers[index];
     const candidates = await db.mistake.findMany({
-      where: { source: "lesson", aiCallId: updated.aiCallId },
+      where: { profileId, source: "lesson", aiCallId: updated.aiCallId },
       select: { id: true, original: true, corrected: true },
     });
     const own = candidates.filter((m) =>

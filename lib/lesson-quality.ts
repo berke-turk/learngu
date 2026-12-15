@@ -1,3 +1,4 @@
+import type { TargetPack } from "@/lib/prompts/target";
 import "server-only";
 import { callAITracked } from "@/lib/ai";
 import {
@@ -9,7 +10,7 @@ import {
   type Exercise,
   type LessonDraft,
 } from "@/lib/prompts/lesson";
-import { foreignScriptFor, NON_LATIN } from "@/lib/languages";
+import { foreignScriptFor, NON_LATIN, type Script } from "@/lib/languages";
 
 /**
  * Ders kalitesi: modelin ürettiği dersteki hataları bul, onar ya da yeniden yazdır.
@@ -146,10 +147,12 @@ export const FOREIGN_SCRIPT = NON_LATIN;
  * Yabancı yazı denetimi: İngilizce alanlarda Latin dışı her yazı, ana dil alanlarında ise
  * Latin ve ana dilin kendi yazısı dışındakiler yabancıdır (Rusça konuşan için Kiril serbest).
  */
-export function scriptCheck(lang: string) {
-  const native = foreignScriptFor(lang);
+export function scriptCheck(lang: string, targetScripts: readonly Script[] = []) {
+  // Ana dil alanları hedef dilden alıntı yapabilir (Rusça kelimeler Kiril): ikisi de serbest
+  const native = foreignScriptFor(lang, targetScripts);
+  const target = targetScripts.length ? foreignScriptFor("en", targetScripts) : NON_LATIN;
   const strip = (re: RegExp) => (t: string) => t.replace(new RegExp(re.source, "g"), "").replace(/[ \t]{2,}/g, " ").trim();
-  return { en: NON_LATIN, native, cleanEn: strip(NON_LATIN), cleanNative: strip(native) };
+  return { en: target, native, cleanEn: strip(target), cleanNative: strip(native) };
 }
 
 export type Problem = {
@@ -168,12 +171,12 @@ function sentenceKey(ex: Exercise) {
   return normalize(ex.prompt.replace(/\s*\([^)]*\)/g, "").replace(/_{2,}/g, " "));
 }
 
-export function findRuleProblems(draft: LessonDraft, lang: string): Problem[] {
+export function findRuleProblems(draft: LessonDraft, lang: string, scripts: readonly Script[] = []): Problem[] {
   const problems: Problem[] = [];
-  const sc = scriptCheck(lang);
+  const sc = scriptCheck(lang, scripts);
   const nativeText = [draft.titleTr, draft.explanationTr, ...draft.examples.map((e) => e.tr)].join(" ");
   if (sc.native.test(nativeText) || draft.examples.some((e) => sc.en.test(e.en))) {
-    problems.push({ index: -1, code: "foreign_script", text: "The title, explanation or examples contain characters of another language. Use only English and the learner's native language." });
+    problems.push({ index: -1, code: "foreign_script", text: "The title, explanation or examples contain characters of another language. Use only the language being learned and the learner's native language." });
   }
   const seen = new Map<string, number>();
   draft.exercises.forEach((ex, i) => {
@@ -194,7 +197,7 @@ export function findRuleProblems(draft: LessonDraft, lang: string): Problem[] {
       problems.push({ index: i, code: "bad_options", text: `Exercise ${n} must have exactly 3 options, one of them the answer "${ex.answer}".` });
     }
     if (ex.kind === "fill_blank" && !/\([^)]+\)/.test(ex.prompt)) {
-      problems.push({ index: i, code: "missing_hint", text: `Exercise ${n} needs the base word in brackets at the end, e.g. "(work)".` });
+      problems.push({ index: i, code: "missing_hint", text: `Exercise ${n} needs the base word in brackets at the end, e.g. "(base verb)".` });
     }
     const key = sentenceKey(ex);
     const first = seen.get(key);
@@ -214,13 +217,14 @@ export function findRuleProblems(draft: LessonDraft, lang: string): Problem[] {
  * soru belirsizdir, anahtardaki cevap uymuyorsa anahtar yanlıştır.
  * Boşluk doldurmada başka doğru cevaplar zaten cevap kontrolünde kabul edilir; burada bakılmaz.
  */
-export async function verifyLesson(draft: LessonDraft): Promise<Problem[]> {
+export async function verifyLesson(draft: LessonDraft, t: TargetPack): Promise<Problem[]> {
   const items = draft.exercises
     .map((ex, i) => ({ ex, i }))
     .filter(({ ex }) => ex.kind === "multiple_choice" && ex.options.length > 1);
   if (!items.length) return [];
   const { system, prompt } = buildLessonVerifyPrompt(
     items.map(({ ex, i }) => ({ n: i + 1, kind: "choice", sentence: ex.prompt, options: ex.options })),
+    t,
   );
   const { data } = await callAITracked(prompt, LessonVerifySchema, {
     system,
@@ -286,16 +290,17 @@ export async function ensureLessonQuality(
   raw: LessonDraft,
   lesson: { system: string; prompt: string },
   lang: string,
+  t: TargetPack,
 ): Promise<QualityResult> {
   const first = sanitize(raw);
   const reasons = new Set(first.issues);
   const exercises = [...first.draft.exercises];
   let draft: LessonDraft = { ...first.draft, exercises };
 
-  const ruleProblems = findRuleProblems(draft, lang);
+  const ruleProblems = findRuleProblems(draft, lang, t.scripts);
   let verifierProblems: Problem[] = [];
   try {
-    verifierProblems = await verifyLesson(draft);
+    verifierProblems = await verifyLesson(draft, t);
   } catch (e) {
     console.warn("[lesson] denetçi çalışmadı:", (e as Error).message);
   }
@@ -325,10 +330,10 @@ export async function ensureLessonQuality(
         });
         const candidate = sanitize({ ...draft, exercises: [{ ...data, kind: exercises[i].kind }] }).draft.exercises[0];
         const trial = { ...draft, exercises: exercises.map((ex, j) => (j === i ? candidate : ex)) };
-        const own = findRuleProblems(trial, lang).filter((p) => p.index === i && p.code !== "missing_hint");
+        const own = findRuleProblems(trial, lang, t.scripts).filter((p) => p.index === i && p.code !== "missing_hint");
         // Yeni çoktan seçmeli soru da tek doğru şıklı mı? (denetçi çalışmazsa kural kontrolü yeter)
         if (!own.length && candidate.kind === "multiple_choice") {
-          own.push(...(await verifyLesson({ ...draft, exercises: [candidate] }).catch(() => [])));
+          own.push(...(await verifyLesson({ ...draft, exercises: [candidate] }, t).catch(() => [])));
         }
         if (!own.length) {
           exercises[i] = candidate;
@@ -344,10 +349,10 @@ export async function ensureLessonQuality(
   }
 
   // Hâlâ ölümcül sorunu olan soruları çıkar; ders geneli yabancı karakterleri temizle.
-  const remaining = findRuleProblems(draft, lang);
+  const remaining = findRuleProblems(draft, lang, t.scripts);
   const stillAmbiguous = verifierProblems.filter((p) => exercises[p.index] === first.draft.exercises[p.index]);
   const dropped = [...new Set(remaining.filter((p) => p.index >= 0 && DROP_CODES.has(p.code)).map((p) => p.index))];
-  const sc = scriptCheck(lang);
+  const sc = scriptCheck(lang, t.scripts);
   const final: LessonDraft = {
     ...draft,
     titleTr: sc.cleanNative(draft.titleTr),

@@ -8,6 +8,7 @@ import { SelectionSpeaker } from "@/components/selection-speaker";
 import { ServiceWorkerRegister } from "@/components/sw-register";
 import { getNativeLanguage, getT } from "@/lib/i18n/server";
 import { uiLocale } from "@/lib/i18n";
+import { getActiveProfile } from "@/lib/profile";
 import "./globals.css";
 
 // Plus Jakarta Sans: yuvarlak, sıcak; Türkçe ve diğer Latin harfleri için latin-ext gerekli.
@@ -37,9 +38,9 @@ export async function generateMetadata(): Promise<Metadata> {
 /** Arayüz dili kullanıcının ana dilinden gelir (profil, istek anında okunur). */
 async function LocaleRoot({ children }: { children: React.ReactNode }) {
   await connection();
-  const native = await getNativeLanguage();
+  const [native, profile] = await Promise.all([getNativeLanguage(), getActiveProfile()]);
   return (
-    <I18nProvider locale={uiLocale(native.code)} native={native.code}>
+    <I18nProvider locale={uiLocale(native.code)} native={native.code} target={profile?.targetLanguage ?? "en"}>
       {children}
     </I18nProvider>
   );

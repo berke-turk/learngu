@@ -7,7 +7,11 @@ import { useT } from "@/components/i18n-provider";
 import type { Messages } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 
-const ITEMS: { href: string; label: Exclude<keyof Messages["nav"], "label">; icon: LucideIcon }[] = [
+const ITEMS: {
+  href: string;
+  label: Exclude<keyof Messages["nav"], "label">;
+  icon: LucideIcon;
+}[] = [
   { href: "/", label: "today", icon: House },
   { href: "/cards", label: "cards", icon: Layers },
   { href: "/lesson", label: "lesson", icon: BookOpen },
@@ -24,7 +28,7 @@ const ITEMS: { href: string; label: Exclude<keyof Messages["nav"], "label">; ico
 export function AppNav() {
   const pathname = usePathname();
   const t = useT();
-  if (pathname === "/login" || pathname === "/setup") return null;
+  if (pathname === "/login" || pathname === "/setup" || pathname.startsWith("/profiles")) return null;
   const current = ITEMS.findIndex((item) => (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href)));
 
   return (

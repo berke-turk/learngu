@@ -2,9 +2,11 @@ import "server-only";
 import { createEmptyCard, fsrs, generatorParameters, Rating, type Card as FsrsCard, type Grade } from "ts-fsrs";
 import { callAI } from "@/lib/ai";
 import type { Card } from "@/lib/generated/prisma/client";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getProfile, getProfileId } from "@/lib/profile";
 import type { CardDTO, CardListItem, QueueDTO } from "@/lib/card-types";
 import { buildCardPrompt, buildEnrichPrompt, CardSchema, EnrichSchema } from "@/lib/prompts/card";
+import { targetPack } from "@/lib/prompts/target";
 import { looksTurkish } from "@/lib/prompts/lang";
 import { markBlockCompleted } from "@/lib/study";
 import { getLanguage, type Language } from "@/lib/languages";
@@ -75,15 +77,16 @@ function toDTO(c: Card, now: Date, u: Messages["interval"]): CardDTO {
 /** Sıradaki kart ve sayaçlar. Öncelik: öğrenme → tekrar → yeni → (öne alınan) öğrenme. */
 export async function getQueue(now = new Date()): Promise<QueueDTO> {
   const today = startOfToday(now);
+  const profileId = await getProfileId();
   const [learningDue, reviewDue, newToday, newAvailable, totalCards] = await Promise.all([
     db.card.findMany({
-      where: { state: { in: [State.Learning, State.Relearning] }, due: { lte: now } },
+      where: { profileId, state: { in: [State.Learning, State.Relearning] }, due: { lte: now } },
       orderBy: { due: "asc" },
     }),
-    db.card.findMany({ where: { state: State.Review, due: { lte: now } }, orderBy: { due: "asc" } }),
-    db.card.count({ where: { firstReviewedAt: { gte: today } } }),
-    db.card.count({ where: { state: State.New } }),
-    db.card.count(),
+    db.card.findMany({ where: { profileId, state: State.Review, due: { lte: now } }, orderBy: { due: "asc" } }),
+    db.card.count({ where: { profileId, firstReviewedAt: { gte: today } } }),
+    db.card.count({ where: { profileId, state: State.New } }),
+    db.card.count({ where: { profileId } }),
   ]);
 
   const newBudget = Math.max(0, DAILY_NEW_LIMIT - newToday);
@@ -91,11 +94,12 @@ export async function getQueue(now = new Date()): Promise<QueueDTO> {
 
   let next: Card | null = learningDue[0] ?? reviewDue[0] ?? null;
   if (!next && newCount > 0) {
-    next = await db.card.findFirst({ where: { state: State.New }, orderBy: { createdAt: "asc" } });
+    next = await db.card.findFirst({ where: { profileId, state: State.New }, orderBy: { createdAt: "asc" } });
   }
   if (!next) {
     next = await db.card.findFirst({
       where: {
+        profileId,
         state: { in: [State.Learning, State.Relearning] },
         due: { lte: new Date(now.getTime() + LEARN_AHEAD_MS) },
       },
@@ -106,7 +110,7 @@ export async function getQueue(now = new Date()): Promise<QueueDTO> {
   let nextDueAt: string | null = null;
   if (!next) {
     const upcoming = await db.card.findFirst({
-      where: { state: { not: State.New } },
+      where: { profileId, state: { not: State.New } },
       orderBy: { due: "asc" },
       select: { due: true },
     });
@@ -128,7 +132,8 @@ export type TypingReview = { typed: string };
 
 /** Kartı puanla (1 Tekrar, 2 Zor, 3 İyi, 4 Kolay) ve bir sonraki tekrarı planla. */
 export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Date(), typing?: TypingReview) {
-  const card = await db.card.findUniqueOrThrow({ where: { id } });
+  const profileId = await getProfileId();
+  const card = await db.card.findUniqueOrThrow({ where: { id, profileId } });
   // Yazarak modda ilk deneme 1–2 harf yanlışsa ("recieve") yazım hatası olarak kaydedilir.
   // Tamamen farklı bir kelime yazım hatası değil, bilmemektir: puanda zaten "Tekrar" olarak var.
   const typed = typing?.typed.trim().slice(0, 80);
@@ -136,6 +141,7 @@ export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Da
     const t = await getT();
     await db.mistake.create({
       data: {
+        profileId,
         original: typed,
         corrected: card.front,
         type: "spelling",
@@ -146,7 +152,7 @@ export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Da
   }
   const { card: next } = scheduler.next(toFsrs(card), now, rating as Grade);
   await db.card.update({
-    where: { id },
+    where: { id, profileId },
     data: {
       due: next.due,
       stability: next.stability,
@@ -178,9 +184,9 @@ export async function addCard(word: string, opts: { source?: string; back?: stri
   // null: henüz üretilmedi (yapay zekâsız eklenen kartlar sonra enrichCards ile dolar)
   let emoji: string | null = null;
   let exampleTr: string | null = null;
+  const profile = await getProfile();
   if (!back) {
-    const profile = await getProfile();
-    const { system, prompt } = buildCardPrompt(word, profile.cefrLevel, getLanguage(profile.nativeLanguage));
+    const { system, prompt } = buildCardPrompt(word, profile.cefrLevel, getLanguage(profile.nativeLanguage), targetPack(profile.targetLanguage));
     const draft = await callAI(prompt, CardSchema, { model: "fast", maxTokens: 800, system, task: "cards.draft" });
     front = draft.front.trim() || front;
     back = draft.back.trim();
@@ -192,12 +198,12 @@ export async function addCard(word: string, opts: { source?: string; back?: stri
     emoji = isSingleEmoji(draft.emoji) ? draft.emoji.trim() : "";
   }
 
-  const existing = await db.card.findUnique({ where: { front } });
+  const existing = await db.card.findUnique({ where: { profileId_front: { profileId: profile.id, front } } });
   if (existing) return { card: existing, created: false };
 
   const fresh = createEmptyCard(new Date());
   const card = await db.card.create({
-    data: { front, back, example, exampleTr, emoji, source: opts.source ?? "manual", due: fresh.due },
+    data: { profileId: profile.id, front, back, example, exampleTr, emoji, source: opts.source ?? "manual", due: fresh.due },
   });
   return { card, created: true };
 }
@@ -216,7 +222,11 @@ const MISSING = { OR: [{ emoji: null }, { exampleTr: null }] };
  * Uygun emoji olmayan kelimeler "" alır ve bir daha sorulmaz. Kalan kart sayısını döndürür.
  */
 export async function enrichCards(limit = 8) {
-  const cards = await db.card.findMany({ where: MISSING, orderBy: { due: "asc" }, take: limit });
+  const profile = await getProfile();
+  const profileId = profile.id;
+  const target = targetPack(profile.targetLanguage);
+  const where = { profileId, ...MISSING };
+  const cards = await db.card.findMany({ where, orderBy: { due: "asc" }, take: limit });
   const lang = cards.length ? await getNativeLanguageForAI() : null;
   for (const c of cards) {
     if (!lang) break;
@@ -228,7 +238,7 @@ export async function enrichCards(limit = 8) {
     let emoji = "";
     let exampleTr = "";
     try {
-      const { system, prompt } = buildEnrichPrompt(c, lang);
+      const { system, prompt } = buildEnrichPrompt(c, lang, target);
       const out = await callAI(prompt, EnrichSchema, { model: "fast", maxTokens: 300, system, task: "cards.enrich" });
       if (isSingleEmoji(out.emoji)) emoji = out.emoji.trim();
       exampleTr = cleanTranslation(out.exampleTr, c.example, lang);
@@ -243,12 +253,12 @@ export async function enrichCards(limit = 8) {
       data: { ...(c.emoji === null && { emoji }), ...(c.exampleTr === null && { exampleTr }) },
     });
   }
-  return db.card.count({ where: MISSING });
+  return db.card.count({ where });
 }
 
 /** Bütün kartlar ("Kelimelerim" listesi); süzme ve sıralama istemcide. */
 export async function listCards() {
-  const cards = await db.card.findMany({ orderBy: { createdAt: "desc" } });
+  const cards = await db.card.findMany({ where: { profileId: await getProfileId() }, orderBy: { createdAt: "desc" } });
   return cards.map(
     (c): CardListItem => ({
       id: c.id,
@@ -270,13 +280,14 @@ export async function listCards() {
 
 /** Kartın anlamını / örneğini düzelt. Örnek değişince çevirisi yeniden üretilmek üzere boşaltılır. */
 export async function updateCard(id: number, data: { back?: string; example?: string; exampleTr?: string }) {
-  const card = await db.card.findUniqueOrThrow({ where: { id } });
+  const profileId = await getProfileId();
+  const card = await db.card.findUniqueOrThrow({ where: { id, profileId } });
   const back = data.back?.trim().slice(0, 200);
   const example = data.example?.trim().slice(0, 400);
   const exampleTr = data.exampleTr?.trim().slice(0, 400);
   const exampleChanged = example !== undefined && example !== card.example;
   await db.card.update({
-    where: { id },
+    where: { id, profileId },
     data: {
       ...(back && { back }),
       ...(example !== undefined && { example }),
@@ -292,12 +303,12 @@ export async function updateCard(id: number, data: { back?: string; example?: st
  */
 export async function requeueCards(ids: number[], now = new Date()) {
   const { count } = await db.card.updateMany({
-    where: { id: { in: ids }, state: { not: State.New }, due: { gt: now } },
+    where: { profileId: await getProfileId(), id: { in: ids }, state: { not: State.New }, due: { gt: now } },
     data: { due: now },
   });
   return count;
 }
 
 export async function deleteCard(id: number) {
-  await db.card.delete({ where: { id } });
+  await db.card.delete({ where: { id, profileId: await getProfileId() } });
 }

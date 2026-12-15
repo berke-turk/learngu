@@ -2,7 +2,8 @@ import "server-only";
 import { BLOCKS, TEST_BLOCK, type BlockDef } from "@/lib/blocks";
 import { getQueue } from "@/lib/cards";
 import { dayKey } from "@/lib/dates";
-import { db, getProfile } from "@/lib/db";
+import { db } from "@/lib/db";
+import { getProfile, getProfileId } from "@/lib/profile";
 import { getLessonState } from "@/lib/lesson";
 import { getReadingState } from "@/lib/reading";
 import { getLocale } from "@/lib/i18n/server";
@@ -23,9 +24,10 @@ export type TodayBlock = BlockDef & {
 /** Bugün ekranı (PLAN.md "Ekranlar" → Bugün). */
 export async function getToday(now = new Date()) {
   const date = dayKey(now);
+  const profileId = await getProfileId();
   const [profile, sessions, streak, queue, lessonState, readingState] = await Promise.all([
     getProfile(),
-    db.studySession.findMany({ where: { date } }),
+    db.studySession.findMany({ where: { profileId, date } }),
     getStreak(now),
     getQueue(now),
     getLessonState(),
@@ -111,22 +113,23 @@ export async function getProgress(now = new Date()) {
   const locale = await getLocale();
   const intl = INTL_LOCALE[locale];
 
+  const profileId = await getProfileId();
   const [profile, streak, allSessions, cardGroups, lessons, mistakeGroups, mistakeTotal, conversations] =
     await Promise.all([
       getProfile(),
       getStreak(now),
-      db.studySession.findMany({ select: { date: true, block: true, minutes: true } }),
-      db.card.groupBy({ by: ["state"], _count: { _all: true } }),
-      db.lesson.findMany({ where: { score: { not: null } }, select: { score: true } }),
+      db.studySession.findMany({ where: { profileId }, select: { date: true, block: true, minutes: true } }),
+      db.card.groupBy({ by: ["state"], where: { profileId }, _count: { _all: true } }),
+      db.lesson.findMany({ where: { profileId, score: { not: null } }, select: { score: true } }),
       db.mistake.groupBy({
         by: ["type"],
-        where: { flaggedWrong: false },
+        where: { profileId, flaggedWrong: false },
         _count: { _all: true },
         orderBy: { _count: { type: "desc" } },
         take: 5,
       }),
-      db.mistake.count({ where: { flaggedWrong: false } }),
-      db.conversation.findMany({ select: { messages: true } }),
+      db.mistake.count({ where: { profileId, flaggedWrong: false } }),
+      db.conversation.findMany({ where: { profileId }, select: { messages: true } }),
     ]);
 
   const week = weekKeys.map((key, i) => {

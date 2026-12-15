@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useT } from "@/components/i18n-provider";
+import { useFillLang, useT } from "@/components/i18n-provider";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
@@ -14,7 +15,6 @@ import type { AnswerResult, ExerciseDTO, LessonDTO, LessonStateDTO } from "@/lib
 import { cn } from "@/lib/utils";
 
 type Tts = ReturnType<typeof useSpeechSynthesis>;
-
 
 export function LessonClient() {
   const m = useT();
@@ -40,7 +40,10 @@ export function LessonClient() {
     setCreating(true);
     setError(null);
     try {
-      const l = await api<LessonDTO>("/api/lesson", { method: "POST", body: JSON.stringify({ topic }) });
+      const l = await api<LessonDTO>("/api/lesson", {
+        method: "POST",
+        body: JSON.stringify({ topic }),
+      });
       setLesson(l);
       setChoosing(false);
       window.scrollTo({ top: 0 });
@@ -164,9 +167,7 @@ function TopicChooser({
             </Button>
           )}
         </div>
-        {creating && (
-          <p className="text-muted-foreground text-xs">{t.preparingHint}</p>
-        )}
+        {creating && <p className="text-muted-foreground text-xs">{t.preparingHint}</p>}
       </CardContent>
     </Card>
   );
@@ -299,7 +300,10 @@ function ExerciseCard({
 }) {
   const m = useT();
   const t = m.lesson;
+  const L = useFillLang();
   const [value, setValue] = useState("");
+  const valueRef = useRef<HTMLInputElement>(null);
+  const keys = useTargetInput();
   const [busy, setBusy] = useState(false);
 
   async function submit(answer: string) {
@@ -344,7 +348,7 @@ function ExerciseCard({
       <CardContent className="flex flex-col gap-3">
         <div className="text-muted-foreground flex items-center justify-between text-xs">
           <span>
-            {index + 1}. {t.kinds[exercise.kind]}
+            {index + 1}. {L(t.kinds[exercise.kind])}
           </span>
           {result && <span className="text-base">{result.correct ? "✅" : "❌"}</span>}
         </div>
@@ -381,24 +385,28 @@ function ExerciseCard({
           </p>
         ) : (
           <form
-            className="flex gap-2"
+            className="flex flex-col gap-2"
             onSubmit={(e) => {
               e.preventDefault();
               if (value.trim()) submit(value);
             }}
           >
-            <Input
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder={exercise.kind === "translate" ? t.typeSentence : t.typeGap}
-              disabled={busy}
-              autoComplete="off"
-              autoCapitalize="off"
-              spellCheck={false}
-            />
-            <Button type="submit" disabled={busy || !value.trim()}>
-              {busy ? "…" : t.check}
-            </Button>
+            <div className="flex gap-2">
+              <Input
+                ref={valueRef}
+                value={value}
+                onChange={(e) => setValue(keys.transform(e.target.value))}
+                placeholder={exercise.kind === "translate" ? L(t.typeSentence) : t.typeGap}
+                disabled={busy}
+                autoComplete="off"
+                autoCapitalize="off"
+                spellCheck={false}
+              />
+              <Button type="submit" disabled={busy || !value.trim()}>
+                {busy ? "…" : t.check}
+              </Button>
+            </div>
+            <TargetKeys inputRef={valueRef} input={keys} compact />
           </form>
         )}
 
@@ -443,8 +451,7 @@ function ResultCard({ lesson, onAnother }: { lesson: LessonDTO; onAnother: () =>
   const total = lesson.exercises.length;
   const score = lesson.score ?? 0;
   const wrong = total - score;
-  const message =
-    score >= 9 ? t.great : score >= 7 ? t.good : t.more;
+  const message = score >= 9 ? t.great : score >= 7 ? t.good : t.more;
   return (
     <Card className="border-primary/40">
       <CardContent className="flex flex-col gap-3 text-center">
@@ -452,9 +459,7 @@ function ResultCard({ lesson, onAnother }: { lesson: LessonDTO; onAnother: () =>
           {score}/{total}
         </p>
         <p>{message}</p>
-        {wrong > 0 && (
-          <p className="text-muted-foreground text-sm">{t.wrongAdded(wrong)}</p>
-        )}
+        {wrong > 0 && <p className="text-muted-foreground text-sm">{t.wrongAdded(wrong)}</p>}
         <div className="flex flex-wrap justify-center gap-2">
           <Link href="/speak" className={buttonVariants()}>
             {t.toConversation}

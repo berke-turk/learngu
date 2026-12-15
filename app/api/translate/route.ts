@@ -1,7 +1,8 @@
 import { callAITracked } from "@/lib/ai";
 import { addLabel } from "@/lib/ai-log";
 import { errorResponse, userError } from "@/lib/api-error";
-import { getProfile } from "@/lib/db";
+import { getProfile } from "@/lib/profile";
+import { targetPack } from "@/lib/prompts/target";
 import { buildTranslatePrompt, locateSelection, TranslateSchema } from "@/lib/prompts/translate";
 import { getLanguage } from "@/lib/languages";
 import { looksTurkish } from "@/lib/prompts/lang";
@@ -19,7 +20,7 @@ export async function POST(request: Request) {
     const profile = await getProfile();
     const lang = getLanguage(profile.nativeLanguage);
     const build = (retryNote?: string) =>
-      buildTranslatePrompt({ text: clean, ...located, cefrLevel: profile.cefrLevel, retryNote, lang });
+      buildTranslatePrompt({ text: clean, ...located, cefrLevel: profile.cefrLevel, retryNote, lang, target: targetPack(profile.targetLanguage) });
 
     const first = build();
     let { data, callId } = await callAITracked(first.prompt, TranslateSchema, {

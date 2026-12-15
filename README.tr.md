@@ -81,7 +81,18 @@ Topladığın bütün kelimeler: emojisi, anlamı, örnek cümlesi ve çevirisiy
 
 <p align="center"><img src="docs/images/tr-setup.png" alt="Kurulum: ana dil ve yapay zekâ modeli" width="720" /></p>
 
-İlk açılışta ana dilini ve yapay zekâ modelini seçersin. Uygulama ekran kartını inceleyip **Qwen3 8B** ya da **4B** önerir; model bir kez indirilir, sonra her şey internetsiz çalışır. İstersen kendi `.gguf` modelini ya da bir Claude API anahtarını da kullanabilirsin.
+İlk açılışta ana dilini ve yapay zekâ modelini seçersin. Uygulama ekran kartını inceleyip **Qwen3 8B** ya da **4B** önerir; model bir kez indirilir, sonra her şey internetsiz çalışır. İstersen kendi `.gguf` modelini, bir Claude API anahtarını ya da **ChatGPT, Gemini veya OpenAI uyumlu başka bir API'yi** (OpenRouter, Ollama, LM Studio) da kullanabilirsin. Bulut API'ler kullandıkça ücretlidir ve internet ister, ama özellikle beta dillerde yerel modelden belirgin şekilde daha iyi ders ve düzeltme verir.
+
+### 👨‍👩‍👧 Profiller ve yeni diller (beta)
+
+Aynı bilgisayarı birden fazla kişi kullanabilir: her **profilin** kendi adı, ana dili, hedef dili, kartları, dersleri ve ilerlemesi var (şifre yok, aile kullanımı için). İngilizcenin yanında artık **Fransızca** ve **Rusça** da öğrenebilirsin; ikisi de **beta**:
+
+- **Fransızca (beta):** dersler, okumalar, kartlar ve 52 sohbet senaryosunun hepsi Fransızca; Fransızcaya özel hata türleri (le/la, du/de la, avoir/être, subjonctif, tu/vous) ve yazarken aksan çubuğu (é è à ç œ).
+- **Rusça (beta):** bunların hepsi Rusça; ayrıca **Kiril alfabe kursu** (33 harf, 6 kısa adım), ekran Kiril klavyesi ve Latin harfleriyle yazınca Kiril'e çeviri (privet → привет).
+- Bu diller için henüz seviye testi yok: seviyeni kendin seçiyorsun.
+- Sesli okuma cihazının kendi Fransızca/Rusça sesiyle yapılır (Windows'ta: Ayarlar → Saat ve dil → Konuşma → Ses ekle). Yerel yapay zekâ sesi (Kokoro) şimdilik yalnızca İngilizce.
+
+Beta, yeni eklendi ve İngilizce kadar test edilmedi demek: yerel model bu dillerde daha çok hata yapıyor (Claude, ChatGPT ya da Gemini gibi bir bulut API çok fark ettirir). Bir hata görürsen lütfen [bildir](../../issues).
 
 ## 🧭 Nasıl kullanılır
 
@@ -121,6 +132,7 @@ Topladığın bütün kelimeler: emojisi, anlamı, örnek cümlesi ve çevirisiy
 - Şimdilik yalnızca Windows kurulum dosyası var. macOS ve Linux kaynak koddan çalışır; paketleme katkılarına açığız.
 - Arayüz Türkçe ve İngilizce (ana dili Türkçe olmayanlar İngilizce arayüz görür); açıklamalar 17 dilde. Yeni bir arayüz dili eklemek kolay: bkz. [CONTRIBUTING.md](CONTRIBUTING.md).
 - Yerel modelin açıklama kalitesi dile göre değişir: Türkçe, İspanyolca, Almanca gibi yaygın dillerde iyi; daha az yaygın dillerde 8B model ya da Claude API önerilir.
+- Fransızca ve Rusça **beta**: yerel model bu dillerde İngilizceden daha çok hata yapar, seviye testi yok ve sesli okuma için cihazda Fransızca/Rusça ses gerekir.
 - Yerel 8B model bazen zayıf çeviri ya da tuhaf soru üretebilir. Kalite kontrolü bunların çoğunu yakalar; yakalayamadıklarını "Bu soru hatalı" ile işaretleyebilirsin.
 
 ## Kaynak koddan çalıştırma

@@ -2,6 +2,7 @@ import "server-only";
 import { BLOCKS, type BlockKey } from "@/lib/blocks";
 import { dayKey } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { getProfileId } from "@/lib/profile";
 
 /** Bir günün seriye sayılması için gereken en az çalışma süresi (dk). */
 export const STREAK_MIN_MINUTES = 10;
@@ -19,14 +20,16 @@ function targetOf(block: BlockKey) {
  */
 export async function addStudyMinutes(block: BlockKey, minutes = 1, now = new Date()) {
   const date = dayKey(now);
-  const existing = await db.studySession.findUnique({ where: { date_block: { date, block } } });
+  const profileId = await getProfileId();
+  const key = { profileId_date_block: { profileId, date, block } };
+  const existing = await db.studySession.findUnique({ where: key });
   if ((existing?.minutes ?? 0) >= MAX_BLOCK_MINUTES) return existing;
 
   const total = (existing?.minutes ?? 0) + minutes;
   const reachedTarget = (block === "vocab" || block === "speaking") && total >= targetOf(block);
   const session = await db.studySession.upsert({
-    where: { date_block: { date, block } },
-    create: { date, block, minutes, completed: reachedTarget },
+    where: key,
+    create: { profileId, date, block, minutes, completed: reachedTarget },
     update: { minutes: { increment: minutes }, ...(reachedTarget ? { completed: true } : {}) },
   });
   await refreshStreak(now);
@@ -36,9 +39,10 @@ export async function addStudyMinutes(block: BlockKey, minutes = 1, now = new Da
 /** Bloğu tamamlandı olarak işaretle (ör. ders bitti, bugünkü kartlar bitti). */
 export async function markBlockCompleted(block: BlockKey, now = new Date()) {
   const date = dayKey(now);
+  const profileId = await getProfileId();
   await db.studySession.upsert({
-    where: { date_block: { date, block } },
-    create: { date, block, minutes: 0, completed: true },
+    where: { profileId_date_block: { profileId, date, block } },
+    create: { profileId, date, block, minutes: 0, completed: true },
     update: { completed: true },
   });
   await refreshStreak(now);
@@ -46,7 +50,10 @@ export async function markBlockCompleted(block: BlockKey, now = new Date()) {
 
 /** Gün → toplam dakika ve en az bir blok tamamlandı mı. */
 async function studyDays() {
-  const sessions = await db.studySession.findMany({ select: { date: true, minutes: true, completed: true } });
+  const sessions = await db.studySession.findMany({
+    where: { profileId: await getProfileId() },
+    select: { date: true, minutes: true, completed: true },
+  });
   const days = new Map<string, { minutes: number; completed: boolean }>();
   for (const s of sessions) {
     const d = days.get(s.date) ?? { minutes: 0, completed: false };
@@ -100,9 +107,8 @@ export async function getStreak(now = new Date()) {
 /** Profile.streakDays / lastStudyDate alanlarını güncel tut. */
 async function refreshStreak(now: Date) {
   const { current, todayDone } = await getStreak(now);
-  await db.profile.upsert({
-    where: { id: 1 },
-    create: { id: 1, streakDays: current, lastStudyDate: todayDone ? now : null },
-    update: { streakDays: current, ...(todayDone ? { lastStudyDate: now } : {}) },
+  await db.profile.update({
+    where: { id: await getProfileId() },
+    data: { streakDays: current, ...(todayDone ? { lastStudyDate: now } : {}) },
   });
 }
