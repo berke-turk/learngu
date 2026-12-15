@@ -1,0 +1,16 @@
+{
+  "voice": "axtmxCPnqPghs9C5SjJ8",
+  "model": "eleven_v3",
+  "stability": 0.0,
+  "lines": [
+    {"id": "hook", "say": "[excited] Dur! Hâlâ dil öğrenmek için para mı ödüyorsun?", "show": "Dur! Hâlâ dil öğrenmek için para mı ödüyorsun?"},
+    {"id": "reveal", "say": "[excited] Bu yapay zekâ öğretmen tamamen ücretsiz. Üstelik senin bilgisayarında çalışıyor!", "show": "Bu yapay zekâ öğretmen tamamen ücretsiz. Üstelik senin bilgisayarında çalışıyor!"},
+    {"id": "plan", "say": "Her gün sana özel bir program hazırlıyor.", "show": "Her gün sana özel bir program hazırlıyor."},
+    {"id": "coach", "say": "Konuşma koçu hatalarını anında yakalıyor, Türkçe açıklıyor.", "show": "Konuşma koçu hatalarını anında yakalıyor, Türkçe açıklıyor."},
+    {"id": "lesson", "say": "Dünkü hataların, bugünün dersi oluyor.", "show": "Dünkü hataların, bugünün dersi oluyor."},
+    {"id": "cards", "say": "Kelimeler, tam unutacakken karşına çıkıyor.", "show": "Kelimeler, tam unutacakken karşına çıkıyor."},
+    {"id": "free", "say": "[excited] Hesap yok. Abonelik yok. İnternet bile yok!", "show": "Hesap yok. Abonelik yok. İnternet bile yok!"},
+    {"id": "langs", "say": "Üstelik artık Fransızca ve Rusça da var.", "show": "Üstelik artık Fransızca ve Rusça da var."},
+    {"id": "cta", "say": "[excited] Adı Lörngu. GitHub'da arat, hemen dene!", "show": "Adı Learngu. GitHub'da arat, hemen dene!"}
+  ]
+}

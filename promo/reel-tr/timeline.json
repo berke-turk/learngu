@@ -1,0 +1,387 @@
+{
+ "duration": 34.583,
+ "lines": [
+  {
+   "id": "hook",
+   "show": "Dur! Hâlâ dil öğrenmek için para mı ödüyorsun?",
+   "start": 0.1,
+   "end": 2.762,
+   "words": [
+    {
+     "w": "Dur!",
+     "start": 0.1,
+     "end": 0.22
+    },
+    {
+     "w": "Hâlâ",
+     "start": 0.444,
+     "end": 0.967
+    },
+    {
+     "w": "dil",
+     "start": 1.005,
+     "end": 1.117
+    },
+    {
+     "w": "öğrenmek",
+     "start": 1.167,
+     "end": 1.566
+    },
+    {
+     "w": "için",
+     "start": 1.596,
+     "end": 1.715
+    },
+    {
+     "w": "para",
+     "start": 1.775,
+     "end": 2.014
+    },
+    {
+     "w": "mı",
+     "start": 2.064,
+     "end": 2.164
+    },
+    {
+     "w": "ödüyorsun?",
+     "start": 2.201,
+     "end": 2.762
+    }
+   ]
+  },
+  {
+   "id": "reveal",
+   "show": "Bu yapay zekâ öğretmen tamamen ücretsiz. Üstelik senin bilgisayarında çalışıyor!",
+   "start": 3.172,
+   "end": 8.268,
+   "words": [
+    {
+     "w": "Bu",
+     "start": 3.172,
+     "end": 3.184
+    },
+    {
+     "w": "yapay",
+     "start": 3.24,
+     "end": 3.558
+    },
+    {
+     "w": "zekâ",
+     "start": 3.595,
+     "end": 3.931
+    },
+    {
+     "w": "öğretmen",
+     "start": 3.989,
+     "end": 4.455
+    },
+    {
+     "w": "tamamen",
+     "start": 4.539,
+     "end": 5.128
+    },
+    {
+     "w": "ücretsiz.",
+     "start": 5.202,
+     "end": 6.174
+    },
+    {
+     "w": "Üstelik",
+     "start": 6.231,
+     "end": 6.623
+    },
+    {
+     "w": "senin",
+     "start": 6.673,
+     "end": 6.922
+    },
+    {
+     "w": "bilgisayarında",
+     "start": 6.959,
+     "end": 7.595
+    },
+    {
+     "w": "çalışıyor!",
+     "start": 7.658,
+     "end": 8.268
+    }
+   ]
+  },
+  {
+   "id": "plan",
+   "show": "Her gün sana özel bir program hazırlıyor.",
+   "start": 8.604,
+   "end": 11.239,
+   "words": [
+    {
+     "w": "Her",
+     "start": 8.604,
+     "end": 9.22
+    },
+    {
+     "w": "gün",
+     "start": 9.276,
+     "end": 9.445
+    },
+    {
+     "w": "sana",
+     "start": 9.504,
+     "end": 9.744
+    },
+    {
+     "w": "özel",
+     "start": 9.804,
+     "end": 10.043
+    },
+    {
+     "w": "bir",
+     "start": 10.08,
+     "end": 10.192
+    },
+    {
+     "w": "program",
+     "start": 10.248,
+     "end": 10.641
+    },
+    {
+     "w": "hazırlıyor.",
+     "start": 10.678,
+     "end": 11.239
+    }
+   ]
+  },
+  {
+   "id": "coach",
+   "show": "Konuşma koçu hatalarını anında yakalıyor, Türkçe açıklıyor.",
+   "start": 11.5,
+   "end": 15.93,
+   "words": [
+    {
+     "w": "Konuşma",
+     "start": 11.5,
+     "end": 12.117
+    },
+    {
+     "w": "koçu",
+     "start": 12.191,
+     "end": 12.565
+    },
+    {
+     "w": "hatalarını",
+     "start": 12.715,
+     "end": 13.388
+    },
+    {
+     "w": "anında",
+     "start": 13.512,
+     "end": 13.986
+    },
+    {
+     "w": "yakalıyor,",
+     "start": 14.023,
+     "end": 14.808
+    },
+    {
+     "w": "Türkçe",
+     "start": 14.862,
+     "end": 15.182
+    },
+    {
+     "w": "açıklıyor.",
+     "start": 15.232,
+     "end": 15.93
+    }
+   ]
+  },
+  {
+   "id": "lesson",
+   "show": "Dünkü hataların, bugünün dersi oluyor.",
+   "start": 16.321,
+   "end": 19.05,
+   "words": [
+    {
+     "w": "Dünkü",
+     "start": 16.321,
+     "end": 16.807
+    },
+    {
+     "w": "hataların,",
+     "start": 16.845,
+     "end": 17.63
+    },
+    {
+     "w": "bugünün",
+     "start": 17.686,
+     "end": 18.078
+    },
+    {
+     "w": "dersi",
+     "start": 18.153,
+     "end": 18.527
+    },
+    {
+     "w": "oluyor.",
+     "start": 18.592,
+     "end": 19.05
+    }
+   ]
+  },
+  {
+   "id": "cards",
+   "show": "Kelimeler, tam unutacakken karşına çıkıyor.",
+   "start": 19.367,
+   "end": 22.545,
+   "words": [
+    {
+     "w": "Kelimeler,",
+     "start": 19.367,
+     "end": 20.377
+    },
+    {
+     "w": "tam",
+     "start": 20.47,
+     "end": 20.751
+    },
+    {
+     "w": "unutacakken",
+     "start": 20.81,
+     "end": 21.498
+    },
+    {
+     "w": "karşına",
+     "start": 21.558,
+     "end": 22.022
+    },
+    {
+     "w": "çıkıyor.",
+     "start": 22.059,
+     "end": 22.545
+    }
+   ]
+  },
+  {
+   "id": "free",
+   "show": "Hesap yok. Abonelik yok. İnternet bile yok!",
+   "start": 22.955,
+   "end": 25.927,
+   "words": [
+    {
+     "w": "Hesap",
+     "start": 22.955,
+     "end": 23.161
+    },
+    {
+     "w": "yok.",
+     "start": 23.236,
+     "end": 23.535
+    },
+    {
+     "w": "Abonelik",
+     "start": 23.635,
+     "end": 24.207
+    },
+    {
+     "w": "yok.",
+     "start": 24.264,
+     "end": 24.507
+    },
+    {
+     "w": "İnternet",
+     "start": 24.656,
+     "end": 25.329
+    },
+    {
+     "w": "bile",
+     "start": 25.374,
+     "end": 25.553
+    },
+    {
+     "w": "yok!",
+     "start": 25.628,
+     "end": 25.927
+    }
+   ]
+  },
+  {
+   "id": "langs",
+   "show": "Üstelik artık Fransızca ve Rusça da var.",
+   "start": 26.244,
+   "end": 29.347,
+   "words": [
+    {
+     "w": "Üstelik",
+     "start": 26.244,
+     "end": 27.104
+    },
+    {
+     "w": "artık",
+     "start": 27.166,
+     "end": 27.478
+    },
+    {
+     "w": "Fransızca",
+     "start": 27.527,
+     "end": 28.151
+    },
+    {
+     "w": "ve",
+     "start": 28.225,
+     "end": 28.375
+    },
+    {
+     "w": "Rusça",
+     "start": 28.45,
+     "end": 28.749
+    },
+    {
+     "w": "da",
+     "start": 28.798,
+     "end": 28.898
+    },
+    {
+     "w": "var.",
+     "start": 28.992,
+     "end": 29.347
+    }
+   ]
+  },
+  {
+   "id": "cta",
+   "show": "Adı Learngu. GitHub'da arat, hemen dene!",
+   "start": 29.757,
+   "end": 32.984,
+   "words": [
+    {
+     "w": "Adı",
+     "start": 29.757,
+     "end": 29.918
+    },
+    {
+     "w": "Learngu.",
+     "start": 30.105,
+     "end": 30.741
+    },
+    {
+     "w": "GitHub'da",
+     "start": 30.859,
+     "end": 31.713
+    },
+    {
+     "w": "arat,",
+     "start": 31.738,
+     "end": 32.087
+    },
+    {
+     "w": "hemen",
+     "start": 32.174,
+     "end": 32.61
+    },
+    {
+     "w": "dene!",
+     "start": 32.647,
+     "end": 32.984
+    }
+   ]
+  }
+ ]
+}

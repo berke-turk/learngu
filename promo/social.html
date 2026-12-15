@@ -1,0 +1,39 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: "IT"; src: url(fonts/InterTight-ExtraBold.ttf); font-weight: 800; }
+@font-face { font-family: "IN"; src: url(fonts/Inter_24pt-Medium.ttf); font-weight: 500; }
+@font-face { font-family: "IN"; src: url(fonts/Inter_24pt-SemiBold.ttf); font-weight: 600; }
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 1280px; height: 640px; overflow: hidden; }
+body { position: relative; font-family: "IN"; color: #fff;
+  background: radial-gradient(700px 520px at 18% 30%, #3a22c9 0%, transparent 70%),
+              radial-gradient(620px 520px at 95% 110%, #c0337a 0%, transparent 70%),
+              radial-gradient(500px 400px at 70% -10%, #2a8cff55 0%, transparent 70%), #0d0a22; }
+.left { position: absolute; left: 72px; top: 78px; width: 640px; }
+.brand { display: flex; align-items: center; gap: 22px; }
+.brand img { width: 92px; height: 92px; border-radius: 22px; box-shadow: 0 18px 50px rgba(106, 76, 255, .55); }
+.brand span { font: 800 88px "IT"; letter-spacing: -0.04em; }
+h1 { margin-top: 30px; font: 800 47px "IT"; line-height: 1.08; letter-spacing: -0.03em; }
+h1 em { font-style: normal; background: linear-gradient(92deg, #a58bff, #ff7ab0 60%, #ffb36b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.pills { margin-top: 30px; display: flex; flex-wrap: nowrap; gap: 10px; }
+.pills span { font: 600 19px "IN"; padding: 9px 16px; white-space: nowrap; border-radius: 999px; background: rgba(255, 255, 255, .1); border: 1.5px solid rgba(255, 255, 255, .18); }
+.foot { position: absolute; left: 72px; bottom: 56px; width: 620px; font: 500 20px "IN"; color: #b9b2e0; }
+.win { position: absolute; left: 760px; top: 70px; width: 560px; border-radius: 18px; overflow: hidden; background: #fff;
+  transform: perspective(1600px) rotateY(-16deg) rotateX(4deg); transform-origin: 0 50%;
+  box-shadow: -30px 50px 90px -20px rgba(0, 0, 0, .6), 0 0 0 1.5px rgba(255, 255, 255, .15); }
+.bar { height: 32px; background: linear-gradient(#f7f7f9, #ececf1); display: flex; align-items: center; gap: 8px; padding-left: 14px; border-bottom: 1px solid #e0e0e6; }
+.bar i { width: 11px; height: 11px; border-radius: 50%; display: block; }
+.bar i:nth-child(1) { background: #ff5f57; } .bar i:nth-child(2) { background: #febc2e; } .bar i:nth-child(3) { background: #28c840; }
+.shot { height: 520px; overflow: hidden; position: relative; }
+.shot img { position: absolute; width: 860px; left: -40px; top: 0; }
+</style></head>
+<body>
+  <div class="left">
+    <div class="brand"><img src="shots/logo.png"><span>learngu</span></div>
+    <h1>A free AI language tutor<br>that runs on <em>your own computer.</em></h1>
+    <div class="pills"><span>🔒 Private</span><span>📴 Works offline</span><span>💸 Free</span><span>🧑‍💻 Open source</span></div>
+  </div>
+  <div class="foot">English · French &amp; Russian (beta) · explanations in 17 languages</div>
+  <div class="win"><div class="bar"><i></i><i></i><i></i></div><div class="shot"><img src="shots/today-en.png"></div></div>
+</body></html>

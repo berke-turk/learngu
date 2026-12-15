@@ -60,3 +60,9 @@ next-env.d.ts
 /.learngu/
 # Claude Code yerel ayarları
 /.claude/
+
+# promo video: rendered frames, QA stills and outputs (large)
+/promo/frames/
+/promo/qa/
+/promo/out/
+/promo/*/vo.mp3

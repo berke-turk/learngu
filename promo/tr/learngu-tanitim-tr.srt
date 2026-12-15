@@ -1,0 +1,75 @@
+1
+00:00:00,800 --> 00:00:02,931
+Bir dil öğrenmek için ne gerekir?
+
+2
+00:00:03,250 --> 00:00:05,915
+Her gün yanında olan, sabırlı bir öğretmen.
+
+3
+00:00:06,855 --> 00:00:08,277
+Learngu ile tanış.
+
+4
+00:00:08,817 --> 00:00:12,295
+Kendi bilgisayarında çalışan, yapay zekâlı dil öğretmenin.
+
+5
+00:00:13,335 --> 00:00:18,147
+Her gün sana özel bir program hazırlar: kelime, ders, dinleme ve konuşma.
+
+6
+00:00:19,187 --> 00:00:23,175
+Konuşma koçuyla 52 gerçek hayat senaryosunda pratik yap.
+
+7
+00:00:23,565 --> 00:00:26,949
+Hatalarını anında düzeltir, kendi dilinde açıklar.
+
+8
+00:00:27,889 --> 00:00:30,508
+Dünkü hataların, bugünün dersi olur.
+
+9
+00:00:31,448 --> 00:00:34,914
+Seviyene göre metinler dinle, oku ve soruları cevapla.
+
+10
+00:00:35,854 --> 00:00:40,040
+Bilmediğin kelimeyi seç: dinle, çevir, kartlarına ekle.
+
+11
+00:00:40,851 --> 00:00:44,491
+Kelimeler, tam unutmak üzereyken yeniden karşına çıkar.
+
+12
+00:00:44,845 --> 00:00:47,475
+İster kartla çalış, ister yazarak.
+
+13
+00:00:48,315 --> 00:00:52,477
+İlerlemeni gün gün takip et. A1'den C1'e.
+
+14
+00:00:53,581 --> 00:00:57,674
+Evdeki herkesin kendi profili var: kendi dili, kendi kelimeleri.
+
+15
+00:00:58,343 --> 00:01:00,845
+Ve artık Fransızca ile Rusça da geldi.
+
+16
+00:01:01,485 --> 00:01:05,938
+Rusça için, Kiril alfabesini sıfırdan öğreten bir kurs bile var.
+
+17
+00:01:06,972 --> 00:01:12,772
+Hepsi senin bilgisayarında. Hesap yok, abonelik yok. İnternet bile gerekmez.
+
+18
+00:01:13,583 --> 00:01:18,012
+İstersen ChatGPT, Gemini ya da Claude'a da bağlayabilirsin.
+
+19
+00:01:19,352 --> 00:01:23,456
+Learngu. Ücretsiz ve açık kaynak. Hemen indir.

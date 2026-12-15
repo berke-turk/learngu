@@ -1,0 +1,25 @@
+{
+  "voice": "axtmxCPnqPghs9C5SjJ8",
+  "model": "eleven_multilingual_v2",
+  "lines": [
+    {"id": "hook1", "say": "Bir dil öğrenmek için ne gerekir?", "show": "Bir dil öğrenmek için ne gerekir?"},
+    {"id": "hook2", "say": "Her gün yanında olan, sabırlı bir öğretmen.", "show": "Her gün yanında olan, sabırlı bir öğretmen."},
+    {"id": "intro", "say": "Lörngu ile tanış.", "show": "Learngu ile tanış."},
+    {"id": "intro2", "say": "Kendi bilgisayarında çalışan, yapay zekâlı dil öğretmenin.", "show": "Kendi bilgisayarında çalışan, yapay zekâlı dil öğretmenin."},
+    {"id": "plan", "say": "Her gün sana özel bir program hazırlar: kelime, ders, dinleme ve konuşma.", "show": "Her gün sana özel bir program hazırlar: kelime, ders, dinleme ve konuşma."},
+    {"id": "coach", "say": "Konuşma koçuyla elli iki gerçek hayat senaryosunda pratik yap.", "show": "Konuşma koçuyla 52 gerçek hayat senaryosunda pratik yap."},
+    {"id": "coach2", "say": "Hatalarını anında düzeltir, kendi dilinde açıklar.", "show": "Hatalarını anında düzeltir, kendi dilinde açıklar."},
+    {"id": "lesson", "say": "Dünkü hataların, bugünün dersi olur.", "show": "Dünkü hataların, bugünün dersi olur."},
+    {"id": "read", "say": "Seviyene göre metinler dinle, oku ve soruları cevapla.", "show": "Seviyene göre metinler dinle, oku ve soruları cevapla."},
+    {"id": "select", "say": "Bilmediğin kelimeyi seç: dinle, çevir, kartlarına ekle.", "show": "Bilmediğin kelimeyi seç: dinle, çevir, kartlarına ekle."},
+    {"id": "cards", "say": "Kelimeler, tam unutmak üzereyken yeniden karşına çıkar.", "show": "Kelimeler, tam unutmak üzereyken yeniden karşına çıkar."},
+    {"id": "typing", "say": "İster kartla çalış, ister yazarak.", "show": "İster kartla çalış, ister yazarak."},
+    {"id": "progress", "say": "İlerlemeni gün gün takip et. A bir'den, C bir'e.", "show": "İlerlemeni gün gün takip et. A1'den C1'e."},
+    {"id": "profiles", "say": "Evdeki herkesin kendi profili var: kendi dili, kendi kelimeleri.", "show": "Evdeki herkesin kendi profili var: kendi dili, kendi kelimeleri."},
+    {"id": "langs", "say": "Ve artık Fransızca ile Rusça da geldi.", "show": "Ve artık Fransızca ile Rusça da geldi."},
+    {"id": "alphabet", "say": "Rusça için, Kiril alfabesini sıfırdan öğreten bir kurs bile var.", "show": "Rusça için, Kiril alfabesini sıfırdan öğreten bir kurs bile var."},
+    {"id": "private", "say": "Hepsi senin bilgisayarında. Hesap yok, abonelik yok. İnternet bile gerekmez.", "show": "Hepsi senin bilgisayarında. Hesap yok, abonelik yok. İnternet bile gerekmez."},
+    {"id": "api", "say": "İstersen Çet Ci Pi Ti, Cemini ya da Klod'a da bağlayabilirsin.", "show": "İstersen ChatGPT, Gemini ya da Claude'a da bağlayabilirsin."},
+    {"id": "outro", "say": "Lörngu. Ücretsiz ve açık kaynak. Hemen indir.", "show": "Learngu. Ücretsiz ve açık kaynak. Hemen indir."}
+  ]
+}

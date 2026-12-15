@@ -1,0 +1,119 @@
+{
+ "duration": 86.707,
+ "lines": [
+  {
+   "id": "hook1",
+   "show": "Bir dil öğrenmek için ne gerekir?",
+   "start": 0.8,
+   "end": 2.681
+  },
+  {
+   "id": "hook2",
+   "show": "Her gün yanında olan, sabırlı bir öğretmen.",
+   "start": 3.25,
+   "end": 5.665
+  },
+  {
+   "id": "intro",
+   "show": "Learngu ile tanış.",
+   "start": 6.855,
+   "end": 8.027
+  },
+  {
+   "id": "intro2",
+   "show": "Kendi bilgisayarında çalışan, yapay zekâlı dil öğretmenin.",
+   "start": 8.817,
+   "end": 12.045
+  },
+  {
+   "id": "plan",
+   "show": "Her gün sana özel bir program hazırlar: kelime, ders, dinleme ve konuşma.",
+   "start": 13.335,
+   "end": 17.897
+  },
+  {
+   "id": "coach",
+   "show": "Konuşma koçuyla 52 gerçek hayat senaryosunda pratik yap.",
+   "start": 19.187,
+   "end": 22.925
+  },
+  {
+   "id": "coach2",
+   "show": "Hatalarını anında düzeltir, kendi dilinde açıklar.",
+   "start": 23.565,
+   "end": 26.699
+  },
+  {
+   "id": "lesson",
+   "show": "Dünkü hataların, bugünün dersi olur.",
+   "start": 27.889,
+   "end": 30.258
+  },
+  {
+   "id": "read",
+   "show": "Seviyene göre metinler dinle, oku ve soruları cevapla.",
+   "start": 31.448,
+   "end": 34.664
+  },
+  {
+   "id": "select",
+   "show": "Bilmediğin kelimeyi seç: dinle, çevir, kartlarına ekle.",
+   "start": 35.854,
+   "end": 39.79
+  },
+  {
+   "id": "cards",
+   "show": "Kelimeler, tam unutmak üzereyken yeniden karşına çıkar.",
+   "start": 40.851,
+   "end": 44.241
+  },
+  {
+   "id": "typing",
+   "show": "İster kartla çalış, ister yazarak.",
+   "start": 44.845,
+   "end": 47.225
+  },
+  {
+   "id": "progress",
+   "show": "İlerlemeni gün gün takip et. A1'den C1'e.",
+   "start": 48.315,
+   "end": 52.227
+  },
+  {
+   "id": "profiles",
+   "show": "Evdeki herkesin kendi profili var: kendi dili, kendi kelimeleri.",
+   "start": 53.581,
+   "end": 57.424
+  },
+  {
+   "id": "langs",
+   "show": "Ve artık Fransızca ile Rusça da geldi.",
+   "start": 58.343,
+   "end": 60.595
+  },
+  {
+   "id": "alphabet",
+   "show": "Rusça için, Kiril alfabesini sıfırdan öğreten bir kurs bile var.",
+   "start": 61.485,
+   "end": 65.688
+  },
+  {
+   "id": "private",
+   "show": "Hepsi senin bilgisayarında. Hesap yok, abonelik yok. İnternet bile gerekmez.",
+   "start": 66.972,
+   "end": 72.522
+  },
+  {
+   "id": "api",
+   "show": "İstersen ChatGPT, Gemini ya da Claude'a da bağlayabilirsin.",
+   "start": 73.583,
+   "end": 77.762
+  },
+  {
+   "id": "outro",
+   "show": "Learngu. Ücretsiz ve açık kaynak. Hemen indir.",
+   "start": 79.352,
+   "end": 83.206
+  }
+ ]
+}

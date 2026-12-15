@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Learngu promo</title>
+<style>
+@font-face { font-family: "IT"; src: url(fonts/InterTight-Bold.ttf); font-weight: 700; }
+@font-face { font-family: "IT"; src: url(fonts/InterTight-ExtraBold.ttf); font-weight: 800; }
+@font-face { font-family: "IN"; src: url(fonts/Inter_24pt-Regular.ttf); font-weight: 400; }
+@font-face { font-family: "IN"; src: url(fonts/Inter_24pt-Medium.ttf); font-weight: 500; }
+@font-face { font-family: "IN"; src: url(fonts/Inter_24pt-SemiBold.ttf); font-weight: 600; }
+:root { --ink: #1d1d1f; --mute: #6e6e73; --brand: #5b3ff0; --brand2: #9a7bff; --bg: #f5f5f7; --dark: #0a0a10; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #000; }
+#stage { position: absolute; inset: 0; overflow: hidden; background: var(--bg); font-family: "IN", sans-serif; color: var(--ink); }
+.scene { position: absolute; inset: 0; opacity: 0; will-change: opacity, transform, filter; }
+.dark { background: radial-gradient(1200px 700px at 50% 60%, #1b1440 0%, var(--dark) 70%); color: #f5f5f7; }
+.light { background: radial-gradient(1400px 900px at 50% 0%, #ffffff 0%, var(--bg) 60%); }
+.h { font-family: "IT"; font-weight: 800; letter-spacing: -0.035em; line-height: 1.02; }
+.k { font-family: "IN"; font-weight: 600; font-size: 22px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--brand); }
+.dark .k { color: var(--brand2); }
+.sub { font-family: "IN"; font-weight: 500; font-size: 34px; line-height: 1.3; color: var(--mute); letter-spacing: -0.01em; }
+.dark .sub { color: #a1a1aa; }
+.w { display: inline-block; white-space: pre; will-change: transform, opacity, filter; }
+.grad { background: linear-gradient(92deg, var(--brand) 0%, #b14bff 55%, #ff7a59 100%); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .08em; }
+/* macOS window */
+.win { position: absolute; border-radius: 18px; overflow: hidden; background: #fff;
+  box-shadow: 0 50px 120px -30px rgba(30, 20, 80, .35), 0 18px 40px -18px rgba(0, 0, 0, .25), 0 0 0 1px rgba(0, 0, 0, .06);
+  will-change: transform, opacity; transform-origin: 50% 50%; }
+.win .bar { height: 40px; background: linear-gradient(#f7f7f9, #eeeef2); border-bottom: 1px solid #e2e2e8; display: flex; align-items: center; gap: 9px; padding-left: 18px; }
+.win .bar i { width: 13px; height: 13px; border-radius: 50%; display: block; }
+.win .bar i:nth-child(1) { background: #ff5f57; } .win .bar i:nth-child(2) { background: #febc2e; } .win .bar i:nth-child(3) { background: #28c840; }
+.win .bar span { position: absolute; left: 0; right: 0; text-align: center; font: 600 15px "IN"; color: #8a8a93; }
+.win .shot { position: relative; overflow: hidden; }
+.win .shot img { position: absolute; display: block; }
+.pill { display: inline-flex; align-items: center; gap: 12px; padding: 14px 26px; border-radius: 999px; background: #fff;
+  box-shadow: 0 12px 30px -12px rgba(40, 20, 120, .35), 0 0 0 1px rgba(0, 0, 0, .05); font: 600 28px "IN"; color: var(--ink); will-change: transform, opacity; }
+.pill b { width: 14px; height: 14px; border-radius: 50%; display: block; }
+.beta { display: inline-block; font: 700 22px "IN"; letter-spacing: .12em; color: #8a4b00; background: #ffe3a3; padding: 8px 16px; border-radius: 10px; vertical-align: middle; }
+.abs { position: absolute; }
+.center { left: 0; right: 0; text-align: center; }
+.glow { position: absolute; border-radius: 50%; filter: blur(80px); opacity: .55; will-change: transform; }
+.letter { position: absolute; font-family: "IT"; font-weight: 800; color: var(--brand); will-change: transform, opacity; }
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<script>
+// ---------- timeline (filled from timeline.json by the capture script, or fetched in preview) ----------
+const FPS = 30;
+let TL = null;            // {duration, lines:[{id,show,start,end}]}
+const L = (id) => TL.lines.find((l) => l.id === id);
+
+// ---------- math ----------
+const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+const lerp = (a, b, p) => a + (b - a) * p;
+const eOutExpo = (p) => (p >= 1 ? 1 : 1 - Math.pow(2, -10 * p));
+const eInOut = (p) => (p < .5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+const eOutBack = (p) => { const c1 = 1.4, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+const prog = (t, a, d) => clamp((t - a) / d);
+
+// ---------- helpers ----------
+const stage = document.getElementById('stage');
+function el(tag, cls, parent, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; (parent || stage).appendChild(e); return e; }
+function words(parent, text, cls = '') {
+  // returns spans; "*word*" = gradient
+  const out = [];
+  text.split(/(\s+)/).forEach((tok) => {
+    if (!tok) return;
+    if (/^\s+$/.test(tok)) { parent.appendChild(document.createTextNode(' ')); return; }
+    const g = tok.startsWith('*');
+    const s = el('span', 'w' + (g ? ' grad' : '') + (cls ? ' ' + cls : ''), parent, tok.replace(/\*/g, ''));
+    out.push(s);
+  });
+  return out;
+}
+function reveal(spans, t, t0, stagger = 0.07, dur = 0.7, dist = 46) {
+  spans.forEach((s, i) => {
+    const p = eOutExpo(prog(t, t0 + i * stagger, dur));
+    s.style.opacity = p;
+    s.style.transform = `translateY(${(1 - p) * dist}px)`;
+    s.style.filter = p < 1 ? `blur(${(1 - p) * 14}px)` : 'none';
+  });
+}
+function hide(spans, t, t0, dur = 0.45) {
+  const p = eInOut(prog(t, t0, dur));
+  spans.forEach((s) => { if (p > 0) { s.style.opacity = Math.min(+s.style.opacity, 1 - p); s.style.transform = `translateY(${-p * 30}px)`; s.style.filter = `blur(${p * 10}px)`; } });
+}
+// mac window with a cropped screenshot: crop = [x, y, w, h] in image px, width in px on screen
+function win(parent, src, crop, width, title = 'Learngu') {
+  const w = el('div', 'win', parent);
+  const bar = el('div', 'bar', w, '<i></i><i></i><i></i>'); el('span', '', bar, title);
+  const s = el('div', 'shot', w);
+  const k = width / crop[2];
+  s.style.width = width + 'px'; s.style.height = crop[3] * k + 'px';
+  const img = el('img', '', s); img.src = src;
+  img.style.left = -crop[0] * k + 'px'; img.style.top = -crop[1] * k + 'px';
+  img.onload = () => { img.style.width = img.naturalWidth * k + 'px'; };
+  w._img = img; w._k = k; w._crop = crop; w.style.width = width + 'px';
+  return w;
+}
+function place(e, x, y) { e.style.left = x + 'px'; e.style.top = y + 'px'; }
+function tf(e, { x = 0, y = 0, s = 1, rx = 0, ry = 0, rz = 0, o = 1, blur = 0 }) {
+  e.style.transform = `perspective(2200px) translate(${x}px, ${y}px) rotateX(${rx}deg) rotateY(${ry}deg) rotateZ(${rz}deg) scale(${s})`;
+  e.style.opacity = o; e.style.filter = blur > 0.05 ? `blur(${blur}px)` : 'none';
+}
+// window entrance: rises from below with a tilt, settles flat
+function enter(e, t, t0, { dur = 1.2, fromY = 260, fromRx = 18, s0 = .92, drift = 0, driftS = 0, end = 1e9 } = {}) {
+  const p = eOutExpo(prog(t, t0, dur));
+  const d = Math.max(0, t - t0);
+  tf(e, { y: (1 - p) * fromY - d * drift, rx: (1 - p) * fromRx, s: lerp(s0, 1, p) + d * driftS, o: clamp(p * 1.6) });
+}
+
+// ---------- scenes ----------
+const SC = [];
+function scene(cls, a, b, build, update) { const root = el('div', 'scene ' + cls); const ctx = build(root) || {}; SC.push({ root, a, b, ctx, update }); }
+
+const SHOT = (n) => `shots/${n}.png`;
+const COL = [560, 0, 1760, 1800];          // app column in the 2880x1800 captures
+
+function buildAll() {
+  const T = (id) => L(id).start;
+  const E = (id) => L(id).end;
+
+  // 1. Hook -------------------------------------------------------------
+  scene('dark', 0, T('intro') - 0.1, (r) => {
+    const g1 = el('div', 'glow', r); Object.assign(g1.style, { width: '900px', height: '900px', left: '510px', top: '200px', background: '#3b1fd1' });
+    const a = el('div', 'h abs center', r); a.style.top = '360px'; a.style.fontSize = '120px';
+    const sa = words(a, 'Bir dil öğrenmek'); el('br', '', a); const sa2 = words(a, 'için ne gerekir?');
+    const b = el('div', 'h abs center', r); b.style.top = '360px'; b.style.fontSize = '112px';
+    const sb = words(b, 'Her gün yanında olan,'); el('br', '', b); const sb2 = words(b, 'sabırlı bir *öğretmen.*');
+    return { g1, sa: [...sa, ...sa2], sb: [...sb, ...sb2] };
+  }, (t, c) => {
+    reveal(c.sa, t, 0.15, 0.09); hide(c.sa, t, T('hook2') - 0.35);
+    reveal(c.sb, t, T('hook2') - 0.05, 0.08);
+    c.g1.style.transform = `translate(${Math.sin(t * .6) * 60}px, ${Math.cos(t * .5) * 40}px) scale(${1 + t * .03})`;
+  });
+
+  // 2. Intro: logo -------------------------------------------------------
+  scene('dark', T('intro') - 0.4, T('plan') - 0.2, (r) => {
+    const g = el('div', 'glow', r); Object.assign(g.style, { width: '760px', height: '760px', left: '580px', top: '120px', background: '#5b3ff0' });
+    const logo = el('img', 'abs', r); logo.src = SHOT('logo'); Object.assign(logo.style, { width: '230px', height: '230px', left: '845px', top: '250px', borderRadius: '52px' });
+    const name = el('div', 'h abs center', r); name.style.top = '520px'; name.style.fontSize = '150px';
+    const sn = words(name, 'learngu');
+    const sub = el('div', 'sub abs center', r); sub.style.top = '720px'; sub.style.fontSize = '42px';
+    const ss = words(sub, 'Kendi bilgisayarında çalışan, yapay zekâlı dil öğretmenin.');
+    return { g, logo, sn, ss };
+  }, (t, c) => {
+    const t0 = T('intro') - 0.35;
+    const p = eOutBack(prog(t, t0, 0.9));
+    tf(c.logo, { s: lerp(.3, 1, p), o: clamp(prog(t, t0, .3)), rz: (1 - p) * -12 });
+    c.g.style.transform = `scale(${lerp(.4, 1.05, eOutExpo(prog(t, t0, 1.6)))})`;
+    reveal(c.sn, t, t0 + 0.25, 0.05, 0.8, 60);
+    reveal(c.ss, t, T('intro2') - 0.05, 0.06, 0.7, 30);
+  });
+
+  // 3. Daily plan --------------------------------------------------------
+  scene('light', T('plan') - 0.5, T('coach') - 0.2, (r) => {
+    const k = el('div', 'k abs', r, 'Günün programı'); place(k, 150, 300);
+    const h = el('div', 'h abs', r); place(h, 150, 350); h.style.fontSize = '84px'; h.style.width = '700px';
+    const sh = words(h, 'Her gün, sana *özel* bir program.');
+    const w = win(r, SHOT('today'), [600, 0, 1680, 1560], 900); place(w, 900, 110);
+    const pills = el('div', 'abs', r); place(pills, 150, 640); pills.style.width = '720px'; pills.style.display = 'flex'; pills.style.flexWrap = 'wrap'; pills.style.gap = '16px';
+    const P = [['Kelime', '#2f7bf6'], ['Ders', '#f26b3a'], ['Dinleme', '#8b5cf6'], ['Konuşma', '#10b981']].map(([n, c]) => { const p = el('div', 'pill', pills, `<b style="background:${c}"></b>${n}`); return p; });
+    return { k, sh, w, P };
+  }, (t, c) => {
+    const t0 = T('plan') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)), y: (1 - eOutExpo(prog(t, t0, .6))) * 20 });
+    reveal(c.sh, t, t0 + 0.1, 0.07);
+    enter(c.w, t, t0, { dur: 1.4, drift: 8, driftS: 0.006 });
+    const d = (E('plan') - T('plan'));
+    c.P.forEach((p, i) => { const q = eOutBack(prog(t, T('plan') + d * (0.42 + i * 0.13), 0.55)); tf(p, { s: lerp(.6, 1, q), o: clamp(q * 1.5), y: (1 - q) * 30 }); });
+  });
+
+  // 4. Conversation coach ------------------------------------------------
+  scene('light', T('coach') - 0.5, T('lesson') - 0.2, (r) => {
+    const k = el('div', 'k abs center', r, 'Konuşma koçu'); k.style.top = '70px';
+    const h = el('div', 'h abs center', r); h.style.top = '110px'; h.style.fontSize = '80px';
+    const sh = words(h, '*52* gerçek hayat senaryosu.');
+    const h2 = el('div', 'h abs center', r); h2.style.top = '110px'; h2.style.fontSize = '80px';
+    const sh2 = words(h2, 'Hatalar anında, *kendi* *dilinde.*');
+    const w1 = win(r, SHOT('speak'), [560, 0, 1760, 1800], 1180); place(w1, 370, 270);
+    const w2 = win(r, SHOT('chat-old'), [20, 60, 1160, 640], 1240); place(w2, 340, 280);
+    return { k, sh, sh2, w1, w2 };
+  }, (t, c) => {
+    const t0 = T('coach') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.08); hide(c.sh, t, T('coach2') - 0.4);
+    reveal(c.sh2, t, T('coach2') - 0.1, 0.08);
+    enter(c.w1, t, t0, { dur: 1.3, drift: 22 });
+    const sw = prog(t, T('coach2') - 0.45, 0.8), q = eOutExpo(sw);
+    if (sw > 0) tf(c.w1, { y: -0.45 * 22 - q * 60, s: lerp(1, .94, q), o: 1 - q, blur: q * 6 });
+    const d = Math.max(0, t - T('coach2'));
+    tf(c.w2, { y: (1 - q) * 120 - d * 6, s: lerp(.95, 1, q) + d * 0.01, o: q });
+  });
+
+  // 5. Daily lesson ------------------------------------------------------
+  scene('light', T('lesson') - 0.5, T('read') - 0.25, (r) => {
+    const w = win(r, SHOT('lesson'), [600, 0, 1680, 1800], 860); place(w, 160, 120);
+    const k = el('div', 'k abs', r, 'Günlük ders'); place(k, 1120, 380);
+    const h = el('div', 'h abs', r); place(h, 1120, 430); h.style.fontSize = '82px'; h.style.width = '700px';
+    const sh = words(h, 'Dünkü hataların, bugünün *dersi.*');
+    return { w, k, sh };
+  }, (t, c) => {
+    const t0 = T('lesson') - 0.45;
+    enter(c.w, t, t0, { dur: 1.3, fromY: 0, fromRx: 0, s0: 1.08, drift: 14 });
+    c.w.style.transform += ` rotateY(${lerp(14, 6, eOutExpo(prog(t, t0, 1.6)))}deg)`;
+    tf(c.k, { o: eOutExpo(prog(t, t0 + .1, .6)) });
+    reveal(c.sh, t, t0 + 0.15, 0.08);
+  });
+
+  // 6. Listening + reading -----------------------------------------------
+  scene('light', T('read') - 0.5, T('select') - 0.25, (r) => {
+    const k = el('div', 'k abs center', r, 'Dinleme + okuma'); k.style.top = '70px';
+    const h = el('div', 'h abs center', r); h.style.top = '110px'; h.style.fontSize = '84px';
+    const sh = words(h, 'Dinle. Oku. *Cevapla.*');
+    const w = win(r, SHOT('read'), [600, 0, 1680, 1800], 1080); place(w, 420, 300);
+    return { k, sh, w };
+  }, (t, c) => {
+    const t0 = T('read') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.12);
+    enter(c.w, t, t0, { dur: 1.3, drift: 12 });
+  });
+
+  // 7. Select anywhere ---------------------------------------------------
+  scene('light', T('select') - 0.5, T('cards') - 0.25, (r) => {
+    const w = win(r, SHOT('translate-old'), [100, 160, 1000, 520], 1150); place(w, 150, 250);
+    const k = el('div', 'k abs', r, 'Her yerde'); place(k, 1390, 360);
+    const h = el('div', 'h abs', r); place(h, 1390, 410); h.style.fontSize = '76px'; h.style.width = '480px';
+    const sh = words(h, 'Seç. Dinle. Çevir. *Ekle.*');
+    return { w, k, sh };
+  }, (t, c) => {
+    const t0 = T('select') - 0.45;
+    const p = eOutExpo(prog(t, t0, 1.2)), d = Math.max(0, t - t0);
+    tf(c.w, { x: (1 - p) * -120, s: lerp(1.15, 1, p) + d * 0.012, o: clamp(p * 1.6), ry: (1 - p) * -10 });
+    tf(c.k, { o: eOutExpo(prog(t, t0 + .1, .6)) });
+    reveal(c.sh, t, t0 + 0.15, 0.16);
+  });
+
+  // 8. Cards + typing ----------------------------------------------------
+  scene('light', T('cards') - 0.5, T('progress') - 0.25, (r) => {
+    const k = el('div', 'k abs center', r, 'Kelime kartları'); k.style.top = '70px';
+    const h = el('div', 'h abs center', r); h.style.top = '110px'; h.style.fontSize = '80px';
+    const sh = words(h, 'Tam unutacakken, *yeniden.*');
+    const h2 = el('div', 'h abs center', r); h2.style.top = '110px'; h2.style.fontSize = '80px';
+    const sh2 = words(h2, 'İster kartla, ister *yazarak.*');
+    const crop = [800, 170, 1280, 600];
+    const front = win(r, SHOT('cards'), crop, 980); place(front, 470, 330);
+    const back = win(r, SHOT('cards-back'), [800, 170, 1280, 720], 980); place(back, 470, 300);
+    const typ = win(r, SHOT('typing-filled'), [800, 170, 1280, 600], 980); place(typ, 470, 330);
+    return { k, sh, sh2, front, back, typ };
+  }, (t, c) => {
+    const t0 = T('cards') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.08); hide(c.sh, t, T('typing') - 0.4);
+    reveal(c.sh2, t, T('typing') - 0.1, 0.08);
+    const pin = eOutExpo(prog(t, t0, 1.2));
+    // flip front -> back halfway through "cards"
+    const fl = eInOut(prog(t, T('cards') + 1.2, 0.9));
+    const ang = fl * 180;
+    tf(c.front, { y: (1 - pin) * 200, ry: ang, o: (ang < 90 ? 1 : 0) * clamp(pin * 1.6), s: lerp(.92, 1, pin) });
+    tf(c.back, { ry: ang - 180, o: ang >= 90 ? 1 : 0 });
+    // typing slides in from the right
+    const ty = eOutExpo(prog(t, T('typing') - 0.4, 1.0));
+    if (ty > 0) { tf(c.back, { x: -ty * 300, s: 1 - ty * .08, o: (ang >= 90 ? 1 : 0) * (1 - ty), blur: ty * 6 }); }
+    tf(c.typ, { x: (1 - ty) * 400, o: ty, s: lerp(.95, 1, ty) + Math.max(0, t - T('typing')) * 0.01 });
+  });
+
+  // 9. Progress ----------------------------------------------------------
+  scene('light', T('progress') - 0.5, T('profiles') - 0.25, (r) => {
+    const w = win(r, SHOT('progress'), [600, 0, 1680, 1800], 900); place(w, 900, 90);
+    const k = el('div', 'k abs', r, 'İlerleme'); place(k, 150, 330);
+    const h = el('div', 'h abs', r); place(h, 150, 380); h.style.fontSize = '84px'; h.style.width = '700px';
+    const sh = words(h, 'Gün gün takip et.');
+    const big = el('div', 'h abs', r); place(big, 150, 560); big.style.fontSize = '170px';
+    const sb = words(big, 'A1 → *C1*');
+    return { w, k, sh, sb };
+  }, (t, c) => {
+    const t0 = T('progress') - 0.45;
+    enter(c.w, t, t0, { dur: 1.3, drift: 26, driftS: 0.01 });
+    tf(c.k, { o: eOutExpo(prog(t, t0 + .1, .6)) });
+    reveal(c.sh, t, t0 + 0.15, 0.08);
+    reveal(c.sb, t, T('progress') + 2.0, 0.18, 0.8, 70);
+  });
+
+  // 10. Profiles ---------------------------------------------------------
+  scene('light', T('profiles') - 0.5, T('langs') - 0.2, (r) => {
+    const k = el('div', 'k abs center', r, 'Profiller'); k.style.top = '70px';
+    const h = el('div', 'h abs center', r); h.style.top = '110px'; h.style.fontSize = '82px';
+    const sh = words(h, 'Evdeki herkese *kendi* profili.');
+    const w = win(r, SHOT('profiles'), [760, 40, 1400, 1160], 1000); place(w, 460, 290);
+    return { k, sh, w };
+  }, (t, c) => {
+    const t0 = T('profiles') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.08);
+    enter(c.w, t, t0, { dur: 1.3, drift: 10, driftS: 0.008 });
+  });
+
+  // 11. New languages ----------------------------------------------------
+  scene('light', T('langs') - 0.4, T('alphabet') - 0.2, (r) => {
+    const fr = win(r, SHOT('fr-home'), [600, 0, 1680, 1400], 760); place(fr, 130, 260);
+    const ru = win(r, SHOT('ru-home'), [600, 0, 1680, 1400], 760); place(ru, 1030, 260);
+    const h = el('div', 'h abs center', r); h.style.top = '80px'; h.style.fontSize = '96px';
+    const sh = words(h, 'Français.  Русский.');
+    const b = el('div', 'abs center', r, '<span class="beta">BETA</span>'); b.style.top = '205px';
+    return { fr, ru, sh, b };
+  }, (t, c) => {
+    const t0 = T('langs') - 0.35;
+    reveal(c.sh, t, t0 + 0.2, 0.3, 0.8, 50);
+    const q = eOutBack(prog(t, T('langs') + 1.2, 0.6)); tf(c.b, { s: lerp(.5, 1, q), o: clamp(q * 1.5) });
+    const p1 = eOutExpo(prog(t, t0, 1.2)), p2 = eOutExpo(prog(t, t0 + .25, 1.2)), d = Math.max(0, t - t0);
+    tf(c.fr, { y: (1 - p1) * 300 - d * 10, rz: (1 - p1) * -6 - 2, o: clamp(p1 * 1.6) });
+    tf(c.ru, { y: (1 - p2) * 300 - d * 10, rz: (1 - p2) * 6 + 2, o: clamp(p2 * 1.6) });
+  });
+
+  // 12. Cyrillic alphabet ------------------------------------------------
+  scene('light', T('alphabet') - 0.5, T('private') - 0.25, (r) => {
+    const Ls = 'А Б В Г Д Ж З И Й Л П Ф Ц Ч Ш Щ Ы Э Ю Я'.split(' ').map((ch, i) => {
+      const e = el('div', 'letter', r, ch);
+      const a = (i * 137.5) * Math.PI / 180, rad = 380 + (i % 4) * 90;
+      e._x = 960 + Math.cos(a) * rad * 1.5 - 40; e._y = Math.max(300, 600 + Math.sin(a) * rad * .7 - 60); e._s = 60 + (i % 5) * 18; e._ph = i;
+      e.style.fontSize = e._s + 'px'; e.style.left = e._x + 'px'; e.style.top = e._y + 'px'; e.style.opacity = 0;
+      return e;
+    });
+    const w = win(r, SHOT('alphabet-learn'), [540, 0, 1560, 1150], 1000); place(w, 460, 300);
+    const k = el('div', 'k abs center', r, 'Rusça için'); k.style.top = '70px';
+    const h = el('div', 'h abs center', r); h.style.top = '110px'; h.style.fontSize = '82px';
+    const sh = words(h, 'Kiril alfabesi, *sıfırdan.*');
+    return { Ls, w, k, sh };
+  }, (t, c) => {
+    const t0 = T('alphabet') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.09);
+    enter(c.w, t, t0 + 0.2, { dur: 1.3, drift: 12, driftS: .008 });
+    c.Ls.forEach((e, i) => {
+      const p = eOutExpo(prog(t, t0 + 0.1 + i * 0.05, 1));
+      e.style.opacity = p * 0.22;
+      e.style.transform = `translate(${Math.sin(t * .5 + e._ph) * 14}px, ${(1 - p) * 80 + Math.cos(t * .4 + e._ph) * 12}px) rotate(${Math.sin(e._ph) * 10}deg)`;
+    });
+  });
+
+  // 13. Private ----------------------------------------------------------
+  scene('dark', T('private') - 0.5, T('api') - 0.2, (r) => {
+    const g = el('div', 'glow', r); Object.assign(g.style, { width: '900px', height: '600px', left: '510px', top: '240px', background: '#2a1aa0' });
+    const h = el('div', 'h abs center', r); h.style.top = '250px'; h.style.fontSize = '104px';
+    const sh = words(h, 'Hepsi senin *bilgisayarında.*');
+    const row = el('div', 'abs center', r); row.style.top = '520px'; row.style.display = 'flex'; row.style.justifyContent = 'center'; row.style.gap = '70px';
+    const items = ['Hesap yok.', 'Abonelik yok.', 'İnternet bile gerekmez.'].map((s) => { const d = el('div', 'h', row, s); d.style.fontSize = '58px'; d.style.color = '#a1a1aa'; return d; });
+    return { g, sh, items };
+  }, (t, c) => {
+    const t0 = T('private') - 0.45;
+    reveal(c.sh, t, t0 + 0.1, 0.09, 0.8, 50);
+    const d = E('private') - T('private');
+    c.items.forEach((e, i) => { const q = eOutExpo(prog(t, T('private') + d * (0.3 + i * 0.22), 0.7)); tf(e, { y: (1 - q) * 40, o: q, blur: (1 - q) * 10 }); if (i === 2) e.style.color = q > .5 ? '#f5f5f7' : '#a1a1aa'; });
+    c.g.style.transform = `scale(${1 + Math.sin(t * .7) * .05})`;
+  });
+
+  // 14. Cloud APIs -------------------------------------------------------
+  scene('light', T('api') - 0.5, T('outro') - 0.2, (r) => {
+    const k = el('div', 'k abs center', r, 'İstersen'); k.style.top = '150px';
+    const h = el('div', 'h abs center', r); h.style.top = '190px'; h.style.fontSize = '84px';
+    const sh = words(h, 'Bulut yapay zekâsına da bağlan.');
+    const row = el('div', 'abs center', r); row.style.top = '420px'; row.style.display = 'flex'; row.style.justifyContent = 'center'; row.style.gap = '34px';
+    const P = [['ChatGPT', '#10a37f'], ['Gemini', '#4285f4'], ['Claude', '#d97757']].map(([n, c]) => { const p = el('div', 'pill', row, `<b style="background:${c}"></b>${n}`); p.style.fontSize = '46px'; p.style.padding = '24px 44px'; return p; });
+    const w = win(r, SHOT('setup-api'), [890, 560, 1100, 1040], 860, 'Ayarlar'); place(w, 530, 590);
+    return { k, sh, P, w };
+  }, (t, c) => {
+    const t0 = T('api') - 0.45;
+    tf(c.k, { o: eOutExpo(prog(t, t0, .6)) });
+    reveal(c.sh, t, t0 + 0.1, 0.07);
+    const d = E('api') - T('api');
+    c.P.forEach((p, i) => { const q = eOutBack(prog(t, T('api') + d * (0.2 + i * 0.18), 0.6)); tf(p, { s: lerp(.5, 1, q), o: clamp(q * 1.5), y: (1 - q) * 40 }); });
+    enter(c.w, t, T('api') + 0.3, { dur: 1.2, drift: 10 });
+  });
+
+  // 15. Outro ------------------------------------------------------------
+  scene('dark', T('outro') - 0.5, TL.duration + 1, (r) => {
+    const g = el('div', 'glow', r); Object.assign(g.style, { width: '800px', height: '800px', left: '560px', top: '60px', background: '#5b3ff0' });
+    const logo = el('img', 'abs', r); logo.src = SHOT('logo'); Object.assign(logo.style, { width: '170px', height: '170px', left: '875px', top: '210px', borderRadius: '40px' });
+    const name = el('div', 'h abs center', r); name.style.top = '400px'; name.style.fontSize = '140px';
+    const sn = words(name, 'learngu');
+    const sub = el('div', 'sub abs center', r); sub.style.top = '590px'; sub.style.fontSize = '44px'; sub.style.color = '#e4e4e7';
+    const ss = words(sub, 'Ücretsiz. Açık kaynak. Senin bilgisayarında.');
+    const url = el('div', 'abs center', r); url.style.top = '720px'; url.style.font = '600 36px "IN"'; url.style.color = '#c4b5fd';
+    const su = words(url, 'github.com/berke-turk/learngu');
+    const os = el('div', 'abs center', r); os.style.top = '790px'; os.style.font = '500 26px "IN"'; os.style.color = '#8e8e96';
+    const so = words(os, 'Windows için indir  ·  macOS ve Linux’ta kaynak koddan');
+    return { g, logo, sn, ss, su, so };
+  }, (t, c) => {
+    const t0 = T('outro') - 0.45;
+    const p = eOutBack(prog(t, t0, 0.9));
+    tf(c.logo, { s: lerp(.4, 1, p), o: clamp(prog(t, t0, .3)) });
+    c.g.style.transform = `scale(${lerp(.5, 1, eOutExpo(prog(t, t0, 1.6)))})`;
+    reveal(c.sn, t, t0 + 0.2, 0.05, 0.8, 60);
+    reveal(c.ss, t, T('outro') + 0.6, 0.12, 0.7, 30);
+    reveal(c.su, t, T('outro') + 2.6, 0.05, 0.7, 20);
+    reveal(c.so, t, T('outro') + 3.0, 0.04, 0.7, 20);
+    const fo = prog(t, TL.duration - 0.8, 0.8); stage.style.opacity = 1 - fo;
+  });
+}
+
+// ---------- frame driver ----------
+const XF = 0.5; // cross-fade seconds between scenes
+function render(t) {
+  stage.style.opacity = 1;
+  for (let i = 0; i < SC.length; i++) {
+    const s = SC[i];
+    const next = SC[i + 1];
+    const inP = i === 0 ? 1 : eInOut(prog(t, s.a, XF));
+    const outP = next ? eInOut(prog(t, next.a, XF)) : 0;
+    const vis = t >= s.a - 0.01 && t <= (next ? next.a + XF : 1e9);
+    s.root.style.display = vis ? 'block' : 'none';
+    if (!vis) continue;
+    s.update(t, s.ctx);
+    s.root.style.opacity = inP; // the incoming scene (on top) fades in over the outgoing one
+    // zoom-through: outgoing scene scales up and blurs, incoming settles from slightly smaller
+    const sc = 1 + outP * 0.06 + (1 - inP) * 0.05; // incoming starts slightly larger so it always covers the frame
+    s.root.style.transform = `scale(${sc})`;
+    s.root.style.filter = outP > 0.02 ? `blur(${outP * 12}px)` : 'none';
+    s.root.style.zIndex = i;
+  }
+}
+window.seek = (f) => render(f / FPS);
+window.init = async (tl) => {
+  TL = tl || await (await fetch('tr/timeline.json')).json();
+  buildAll();
+  await document.fonts.ready;
+  await Promise.all([...document.images].map((im) => im.complete ? 0 : new Promise((r) => { im.onload = im.onerror = r; })));
+  await new Promise((r) => setTimeout(r, 200));
+  window.frames = Math.round((TL.duration) * FPS);
+  return window.frames;
+};
+// preview: ?t=12.3 shows a frame, ?play plays in real time
+(async () => {
+  const q = new URLSearchParams(location.search);
+  if (q.has('noauto')) return;
+  await window.init();
+  if (q.has('play')) { const t0 = performance.now(); const tick = () => { render((performance.now() - t0) / 1000); requestAnimationFrame(tick); }; tick(); }
+  else render(+(q.get('t') || 0));
+})();
+</script>
+</body>
+</html>
