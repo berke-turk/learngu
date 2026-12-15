@@ -14,6 +14,7 @@
 <p align="center">
   <a href="../../releases/latest"><b>⬇️ Windows için indir</b></a> ·
   <a href="#-macte-kullanım">🍎 Mac</a> ·
+  <a href="#-topluluk-sürümleri">📱 Android (topluluk)</a> ·
   <a href="#-özellik-turu">Özellik turu</a> ·
   <a href="#-nasıl-kullanılır">Nasıl kullanılır</a> ·
   <a href="docs/Learngu-Kullanim-Kilavuzu.pdf">Kullanım kılavuzu (PDF)</a>
@@ -170,6 +171,16 @@ Kelimelerin, ilerlemen, ayarların ve modellerin korunur. Hepsi `learngu` klasö
 - `npm install` bir derleme hatasıyla durursa Terminal'de `xcode-select --install` çalıştır ve tekrar dene.
 - Telefondan da kullanmak için: [TELEFON.md](TELEFON.md).
 
+## 📱 Topluluk sürümleri
+
+Bunları Learngu projesi değil, topluluk üyeleri geliştirip güncel tutuyor. Hatalarını lütfen kendi repolarına bildir.
+
+| Platform | Geliştiren | İndirme / kaynak kod |
+|---|---|---|
+| Android (APK) | [@korayaclan](https://github.com/korayaclan) | [korayaclan/learngu](https://github.com/korayaclan/learngu) · [sürümler](https://github.com/korayaclan/learngu/releases) |
+
+Kendi sürümünü mü yaptın? Bir issue aç, buraya ekleyelim.
+
 ## Sistem gereksinimleri
 
 | | En az | Önerilen |
@@ -189,7 +200,7 @@ Kelimelerin, ilerlemen, ayarların ve modellerin korunur. Hepsi `learngu` klasö
 ## Bilinen sınırlar
 
 - **Sesli konuşma (mikrofon) masaüstü uygulamasında henüz yok.** Tarayıcının konuşma tanıması Electron'da çalışmıyor; konuşma koçunda ve seviye testinde şimdilik yazarak cevap veriyorsun. Yerel Whisper ile çözüm planlandı: [docs/yol-haritasi/06-telaffuz.md](docs/yol-haritasi/06-telaffuz.md).
-- Şimdilik yalnızca Windows kurulum dosyası var. macOS ([kılavuz](#-macte-kullanım)) ve Linux kaynak koddan çalışır; paketleme katkılarına açığız.
+- Şimdilik yalnızca Windows kurulum dosyası var. macOS ([kılavuz](#-macte-kullanım)) ve Linux kaynak koddan çalışır; paketleme katkılarına açığız. Resmi olmayan bir [topluluk Android sürümü](#-topluluk-sürümleri) de var.
 - Arayüz Türkçe ve İngilizce (ana dili Türkçe olmayanlar İngilizce arayüz görür); açıklamalar 17 dilde. Yeni bir arayüz dili eklemek kolay: bkz. [CONTRIBUTING.md](CONTRIBUTING.md).
 - Yerel modelin açıklama kalitesi dile göre değişir: Türkçe, İspanyolca, Almanca gibi yaygın dillerde iyi; daha az yaygın dillerde 8B model ya da Claude API önerilir.
 - Fransızca ve Rusça **beta**: yerel model bu dillerde İngilizceden daha çok hata yapar, seviye testi yok ve sesli okuma için cihazda Fransızca/Rusça ses gerekir.

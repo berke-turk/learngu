@@ -14,6 +14,7 @@
 <p align="center">
   <a href="../../releases/latest"><b>⬇️ Download for Windows</b></a> ·
   <a href="#-using-it-on-a-mac">🍎 Mac</a> ·
+  <a href="#-community-versions">📱 Android (community)</a> ·
   <a href="#-take-a-tour">Tour</a> ·
   <a href="#-how-to-use-it">How to use it</a> ·
   <a href="docs/Learngu-User-Guide.pdf">User guide (PDF)</a>
@@ -170,6 +171,16 @@ Your words, progress, settings and models are kept. They live inside the `learng
 - If `npm install` fails with a build error, run `xcode-select --install` in Terminal and try again.
 - To use it from your phone too, see [TELEFON.md](TELEFON.md) (in Turkish).
 
+## 📱 Community versions
+
+These are built and maintained by community members, not by the Learngu project. Please report their bugs in their own repositories.
+
+| Platform | Maintainer | Download / source |
+|---|---|---|
+| Android (APK) | [@korayaclan](https://github.com/korayaclan) | [korayaclan/learngu](https://github.com/korayaclan/learngu) · [releases](https://github.com/korayaclan/learngu/releases) |
+
+Made your own port? Open an issue and we'll add it here.
+
 ## System requirements
 
 | | Minimum | Recommended |
@@ -189,7 +200,7 @@ Your words, progress, settings and models are kept. They live inside the `learng
 ## Known limitations
 
 - **Voice input (microphone) is not in the desktop app yet.** The browser's speech recognition does not work in Electron, so in the conversation coach and the placement test you answer by typing for now. A local Whisper solution is planned: [docs/yol-haritasi/06-telaffuz.md](docs/yol-haritasi/06-telaffuz.md) (in Turkish).
-- There is only a Windows installer for now. macOS ([guide](#-using-it-on-a-mac)) and Linux run from source; packaging contributions are welcome.
+- There is only a Windows installer for now. macOS ([guide](#-using-it-on-a-mac)) and Linux run from source; packaging contributions are welcome. There is an unofficial [community Android version](#-community-versions).
 - The interface is in English and Turkish (Turkish speakers get the Turkish UI, everyone else English); explanations are in 17 languages. Adding a new UI language is easy: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - The quality of the local model's explanations depends on the language: good in widely spoken languages such as Turkish, Spanish or German; for less common languages the 8B model or the Claude API is recommended.
 - French and Russian are in **beta**: the local model makes more mistakes in them than in English, there is no placement test, and reading aloud needs a French/Russian voice on your device.
