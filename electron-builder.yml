@@ -9,6 +9,7 @@ directories:
   buildResources: build
 files:
   - main.mjs
+  - updater.mjs
   - package.json
 # Proje kökündeki node_modules'u uygulama arşivine koyma: sunucunun paketleri dist-stage'de hazır.
 # (electron/package.json'da bağımlılık olmadığı için electron-builder yoksa kökü toplar.)

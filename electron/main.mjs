@@ -8,6 +8,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 import { app, BrowserWindow, dialog, Menu, session, shell } from "electron";
+import { setupAutoUpdate } from "./updater.mjs";
 
 const isDev = !app.isPackaged;
 const here = import.meta.dirname;
@@ -35,6 +36,35 @@ if (!app.requestSingleInstanceLock()) {
     win.focus();
   });
   app.whenReady().then(main);
+}
+
+// Windows kurulumu Linux/macOS'ta Wine ile açılırsa yerel parçalar (Node.js, SQLite, yapay zekâ modeli) çalışmaz.
+// Wine, system32 klasörüne kendi winecfg.exe dosyasını koyar; gerçek Windows'ta bu dosya yoktur.
+const SOURCE_GUIDE = "https://github.com/berke-turk/learngu#running-from-source";
+function runningUnderWine() {
+  if (process.platform !== "win32") return false;
+  const sys = path.join(process.env.SystemRoot ?? process.env.windir ?? "C:\\windows", "system32");
+  return fs.existsSync(path.join(sys, "winecfg.exe")) || fs.existsSync(path.join(sys, "wineboot.exe"));
+}
+
+async function warnWine() {
+  const tr = app.getLocale().toLowerCase().startsWith("tr");
+  const { response } = await dialog.showMessageBox({
+    type: "warning",
+    title: "Learngu",
+    message: tr ? "Learngu Wine ile çalışmıyor" : "Learngu does not run under Wine",
+    detail: tr
+      ? "Bu kurulum dosyası yalnızca Windows 10/11 içindir. Linux'ta ya da macOS'ta Learngu'yu kaynak koddan çalıştırabilirsin; adımlar GitHub sayfasında."
+      : "This installer is for Windows 10/11 only. On Linux or macOS you can run Learngu from source; the steps are on the GitHub page.",
+    buttons: tr ? ["Talimatları aç", "Yine de dene", "Kapat"] : ["Open instructions", "Try anyway", "Quit"],
+    defaultId: 0,
+    cancelId: 2,
+    noLink: true,
+  });
+  if (response === 1) return true;
+  if (response === 0) await shell.openExternal(SOURCE_GUIDE);
+  app.quit();
+  return false;
 }
 
 function freePort() {
@@ -124,6 +154,7 @@ function createWindow() {
 }
 
 async function main() {
+  if (runningUnderWine() && !(await warnWine())) return;
   if (!isDev) Menu.setApplicationMenu(null);
   // Mikrofon yalnızca uygulamanın kendi sayfaları için
   session.defaultSession.setPermissionRequestHandler((wc, permission, callback) => {
@@ -138,6 +169,14 @@ async function main() {
     server = await startServer(port);
     origin = `http://127.0.0.1:${port}`;
     if (win) await win.loadURL(`${origin}/`);
+    setupAutoUpdate({
+      app,
+      dialog,
+      shell,
+      getWindow: () => win,
+      dataDir,
+      log: (line) => fs.appendFile(path.join(dataDir, "logs", "update.log"), `${new Date().toISOString()} ${line}\n`, () => {}),
+    });
   } catch (err) {
     dialog.showErrorBox(
       "Learngu açılamadı",

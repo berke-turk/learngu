@@ -131,7 +131,7 @@ Requirements: [Node.js 24](https://nodejs.org), Git.
 git clone https://github.com/berke-turk/learngu.git
 cd learngu
 npm install
-copy .env.example .env.local
+copy .env.example .env.local   # Linux/macOS: cp .env.example .env.local
 npx prisma migrate deploy
 npm run app
 ```
