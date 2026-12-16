@@ -129,7 +129,9 @@ async function Today() {
               {t.next?.href ? (
                 <Link href={t.next.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-fit")}>
                   <BlockIcon block={t.next.key} className="size-4" />{" "}
-                  {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
+                  {(t.doneMinutes === 0 ? m.today.startWith : m.today.continueWith)(
+                    m.blocks[t.next.key as keyof Messages["blocks"]],
+                  )}
                 </Link>
               ) : (
                 <p className="text-sm">{m.today.blocksDone}</p>
