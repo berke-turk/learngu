@@ -19,8 +19,16 @@ export async function errorResponse(err: unknown) {
     message = e.notFound;
     status = 404;
   } else if (err instanceof AIError) {
-    message = { config: e.noApiKey, refusal: e.refusal, max_tokens: e.maxTokens, parse: e.parse }[err.kind];
-    status = err.kind === "config" ? 503 : 502;
+    message = {
+      config: e.noApiKey,
+      refusal: e.refusal,
+      max_tokens: e.maxTokens,
+      parse: e.parse,
+      rate_limit: e.aiRateLimit,
+      overload: e.aiOverload,
+      network: e.aiNetwork,
+    }[err.kind];
+    status = err.kind === "config" || err.kind === "overload" ? 503 : err.kind === "rate_limit" ? 429 : 502;
   } else if (err instanceof Anthropic.AuthenticationError) {
     message = e.invalidKey;
     status = 503;

@@ -50,7 +50,7 @@ export type CallAIOptions = {
 export class AIError extends Error {
   constructor(
     message: string,
-    readonly kind: "refusal" | "max_tokens" | "parse" | "config",
+    readonly kind: "refusal" | "max_tokens" | "parse" | "config" | "rate_limit" | "overload" | "network",
   ) {
     super(message);
     this.name = "AIError";
