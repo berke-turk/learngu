@@ -2,22 +2,24 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { useFillLang, useT } from "@/components/i18n-provider";
+import { useFillLang, useIntlLocale, useT } from "@/components/i18n-provider";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
-import type { AnswerResult, ExerciseDTO, LessonDTO, LessonStateDTO } from "@/lib/lesson-types";
+import type { AnswerResult, CompletedLessonDTO, ExerciseDTO, LessonDTO, LessonStateDTO } from "@/lib/lesson-types";
 import { cn } from "@/lib/utils";
 
 type Tts = ReturnType<typeof useSpeechSynthesis>;
 
 export function LessonClient() {
   const m = useT();
+  const intl = useIntlLocale();
   const [state, setState] = useState<LessonStateDTO | null>(null);
   const [lesson, setLesson] = useState<LessonDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -27,12 +29,15 @@ export function LessonClient() {
   const tts = useSpeechSynthesis("af_heart");
   useStudyTimer("lesson");
 
+  async function refreshState() {
+    const s = await api<LessonStateDTO>("/api/lesson");
+    setState(s);
+    return s;
+  }
+
   useEffect(() => {
-    api<LessonStateDTO>("/api/lesson")
-      .then((s) => {
-        setState(s);
-        setLesson(s.lesson);
-      })
+    refreshState()
+      .then((s) => setLesson(s.lesson))
       .catch((e: Error) => setError(e.message));
   }, []);
 
@@ -46,11 +51,43 @@ export function LessonClient() {
       });
       setLesson(l);
       setChoosing(false);
+      void refreshState().catch(() => {});
       window.scrollTo({ top: 0 });
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function openCompleted(id: number) {
+    setError(null);
+    try {
+      const l = await api<LessonDTO>(`/api/lesson/${id}`);
+      setLesson(l);
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function removeLesson(id: number) {
+    setError(null);
+    try {
+      await api(`/api/lesson/${id}`, { method: "DELETE" });
+      if (lesson?.id === id) setLesson(null);
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              lesson: prev.lesson?.id === id ? null : prev.lesson,
+              completedLessons: prev.completedLessons.filter((c) => c.id !== id),
+            }
+          : prev,
+      );
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -73,24 +110,36 @@ export function LessonClient() {
 
       {lesson && !choosing && (
         <LessonView
+          key={lesson.id}
           lesson={lesson}
           tts={tts}
           // Aynı anda gönderilen cevapların yanıtları birbirini silmesin
-          onChange={(l) =>
-            setLesson((prev) => (prev?.id === l.id ? { ...l, answers: { ...prev.answers, ...l.answers } } : l))
-          }
+          onChange={(l) => {
+            setLesson((prev) => (prev?.id === l.id ? { ...l, answers: { ...prev.answers, ...l.answers } } : l));
+            if (l.score !== null) void refreshState().catch(() => {});
+          }}
           onError={setError}
           onAnother={() => setChoosing(true)}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={lesson ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={lesson ? () => setChoosing(false) : undefined}
+          />
+          {state.completedLessons.length > 0 && (
+            <CompletedLessonsList
+              items={state.completedLessons}
+              intl={intl}
+              onOpen={openCompleted}
+              onDelete={removeLesson}
+            />
+          )}
+        </>
       )}
     </main>
   );
@@ -187,32 +236,61 @@ function LessonView({
   onAnother: () => void;
 }) {
   const t = useT().lesson;
+  const started = Object.keys(lesson.answers).length > 0 || lesson.score !== null;
+  const [topicOpen, setTopicOpen] = useState(!started);
   return (
     <>
       <Card>
         <CardHeader className="gap-2">
-          <Badge variant="secondary" className="w-fit">
-            {lesson.topicLabel}
-          </Badge>
-          <CardTitle className="text-xl">{lesson.titleTr}</CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Explanation text={lesson.explanationTr} />
-          <div className="flex flex-col gap-2">
-            <h2 className="font-medium">{t.examples}</h2>
-            <ul className="flex flex-col gap-2">
-              {lesson.examples.map((ex, i) => (
-                <li key={i} className="bg-muted/50 rounded-md px-3 py-2">
-                  <div className="flex items-start justify-between gap-2">
-                    <span data-speak>{ex.en}</span>
-                    <SpeakIcon text={ex.en} tts={tts} />
-                  </div>
-                  <div className="text-muted-foreground text-sm">{ex.tr}</div>
-                </li>
-              ))}
-            </ul>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <Badge variant="secondary" className="w-fit">
+                {lesson.topicLabel}
+              </Badge>
+              <CardTitle className="text-xl">{lesson.titleTr}</CardTitle>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              aria-expanded={topicOpen}
+              onClick={() => setTopicOpen((v) => !v)}
+              className="text-muted-foreground shrink-0 gap-1"
+            >
+              <span>{topicOpen ? t.hideTopic : t.showTopic}</span>
+              {topicOpen ? <ChevronUp className="size-4" aria-hidden /> : <ChevronDown className="size-4" aria-hidden />}
+            </Button>
           </div>
-        </CardContent>
+        </CardHeader>
+        {topicOpen && (
+          <CardContent className="flex flex-col gap-4">
+            <Explanation text={lesson.explanationTr} />
+            <div className="flex flex-col gap-2">
+              <h2 className="font-medium">{t.examples}</h2>
+              <ul className="flex flex-col gap-2">
+                {lesson.examples.map((ex, i) => (
+                  <li key={i} className="bg-muted/50 rounded-md px-3 py-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <span data-speak>{ex.en}</span>
+                      <SpeakIcon text={ex.en} tts={tts} />
+                    </div>
+                    <div className="text-muted-foreground text-sm">{ex.tr}</div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setTopicOpen(false)}
+              className="text-muted-foreground mx-auto w-fit gap-1"
+            >
+              <span>{t.hideTopic}</span>
+              <ChevronUp className="size-4" aria-hidden />
+            </Button>
+          </CardContent>
+        )}
       </Card>
 
       <h2 className="mt-2 text-lg font-semibold">{t.exercises}</h2>
@@ -231,6 +309,58 @@ function LessonView({
 
       {lesson.score !== null && <ResultCard lesson={lesson} onAnother={onAnother} />}
     </>
+  );
+}
+
+function CompletedLessonsList({
+  items,
+  intl,
+  onOpen,
+  onDelete,
+}: {
+  items: CompletedLessonDTO[];
+  intl: string;
+  onOpen: (id: number) => void;
+  onDelete: (id: number) => void;
+}) {
+  const t = useT().lesson;
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-bold">{t.completedLessons}</h2>
+        <span className="text-muted-foreground text-xs">{items.length}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="bg-card flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5"
+          >
+            <button
+              type="button"
+              onClick={() => onOpen(item.id)}
+              className="min-w-0 flex-1 text-left transition-opacity hover:opacity-80"
+            >
+              <span className="block truncate text-sm font-semibold">{item.titleTr}</span>
+              <span className="text-muted-foreground block text-xs">
+                {item.topicLabel} · {item.score}/{item.total} · {new Date(item.date).toLocaleDateString(intl)}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onDelete(item.id)}
+              aria-label={t.deleteLesson}
+              title={t.deleteLesson}
+              className="text-muted-foreground hover:text-destructive size-8 shrink-0"
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
