@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/components/i18n-provider";
@@ -143,7 +144,14 @@ function TopicChooser({
         </label>
         <div className="flex gap-2">
           <Button className="flex-1" size="lg" onClick={() => onCreate(topic)} disabled={creating}>
-            {creating ? t.preparing : t.prepare}
+            {creating ? (
+              <>
+                <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />
+                {t.preparing}
+              </>
+            ) : (
+              t.prepare
+            )}
           </Button>
           {onCancel && (
             <Button variant="outline" size="lg" onClick={onCancel} disabled={creating}>

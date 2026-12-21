@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Loader2 } from "lucide-react";
 import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -376,7 +377,14 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
           placeholder={t.placeholder}
         />
         <Button type="submit" disabled={!word.trim() || busy}>
-          {busy ? m.common.adding : t.add}
+          {busy ? (
+            <>
+              <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />
+              {m.common.adding}
+            </>
+          ) : (
+            t.add
+          )}
         </Button>
       </div>
       <p className="text-muted-foreground text-xs">{t.aiFills}</p>

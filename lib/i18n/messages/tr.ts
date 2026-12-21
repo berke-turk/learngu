@@ -326,6 +326,7 @@ export const tr: Messages = {
     typeGap: "Boşluğa gelecek kelime(ler)",
     check: "Kontrol et",
     checking: "Kontrol ediliyor…",
+    dontKnow: "Bilmiyorum / Cevabı göster",
     correctAnswer: "Doğrusu: ",
     corrected: "Senin cümlenin düzeltilmiş hali: ",
     great: "Harika! Bu konu oturmuş.",

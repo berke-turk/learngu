@@ -342,6 +342,7 @@ export const en = {
     typeGap: "Word(s) for the gap",
     check: "Check",
     checking: "Checking…",
+    dontKnow: "Don't know / Show answer",
     correctAnswer: "Correct answer: ",
     corrected: "Your sentence, corrected: ",
     great: "Great! You've got this topic.",

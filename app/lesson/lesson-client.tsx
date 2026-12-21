@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { Loader2 } from "lucide-react";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -159,7 +160,14 @@ function TopicChooser({
         </label>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={() => onCreate(topic)} disabled={creating}>
-            {creating ? t.preparing : t.prepare}
+            {creating ? (
+              <>
+                <Loader2 className="mr-1.5 size-4 animate-spin" aria-hidden />
+                {t.preparing}
+              </>
+            ) : (
+              t.prepare
+            )}
           </Button>
           {onCancel && (
             <Button variant="outline" onClick={onCancel} disabled={creating}>
@@ -305,10 +313,12 @@ function ExerciseCard({
   const valueRef = useRef<HTMLInputElement>(null);
   const keys = useTargetInput();
   const [busy, setBusy] = useState(false);
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
 
   async function submit(answer: string) {
     if (busy || result) return;
     setBusy(true);
+    setPendingAnswer(answer);
     onError(null);
     try {
       onChange(
@@ -321,6 +331,7 @@ function ExerciseCard({
       onError((e as Error).message);
     } finally {
       setBusy(false);
+      setPendingAnswer(null);
     }
   }
 
@@ -359,6 +370,7 @@ function ExerciseCard({
           <div className="grid gap-2 sm:grid-cols-3">
             {exercise.options.map((o) => {
               const picked = result?.given === o;
+              const pending = busy && pendingAnswer === o;
               const right = result && o === result.answer;
               return (
                 <button
@@ -367,13 +379,15 @@ function ExerciseCard({
                   disabled={busy || Boolean(result)}
                   onClick={() => submit(o)}
                   className={cn(
-                    "rounded-lg border-2 px-3 py-2 text-left transition-colors",
-                    !result && "hover:bg-muted",
+                    "flex items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 text-left transition-colors",
+                    !result && !pending && "hover:bg-muted",
+                    pending && "border-primary bg-primary/10",
                     right && "border-green-400 bg-green-50 dark:bg-green-950",
                     picked && !result?.correct && "border-red-400 bg-red-50 dark:bg-red-950",
                   )}
                 >
-                  {o}
+                  <span>{o}</span>
+                  {pending && <Loader2 className="text-primary size-4 shrink-0 animate-spin" aria-hidden />}
                 </button>
               );
             })}
@@ -403,14 +417,31 @@ function ExerciseCard({
                 spellCheck={false}
               />
               <Button type="submit" disabled={busy || !value.trim()}>
-                {busy ? "…" : t.check}
+                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : t.check}
               </Button>
             </div>
-            <TargetKeys inputRef={valueRef} input={keys} compact />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TargetKeys inputRef={valueRef} input={keys} compact />
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={busy}
+                onClick={() => submit("")}
+                className="text-muted-foreground ml-auto h-7 px-2 text-xs"
+              >
+                {t.dontKnow}
+              </Button>
+            </div>
           </form>
         )}
 
-        {busy && <p className="text-muted-foreground text-xs">{t.checking}</p>}
+        {busy && (
+          <p className="text-muted-foreground flex items-center gap-1.5 text-xs">
+            <Loader2 className="size-3.5 animate-spin" aria-hidden />
+            {t.checking}
+          </p>
+        )}
 
         {result && (
           <div className="bg-muted/50 flex flex-col gap-1 rounded-md px-3 py-2 text-sm">
