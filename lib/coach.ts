@@ -13,8 +13,8 @@ import { getScenario } from "@/lib/scenarios";
 import { getLanguage } from "@/lib/languages";
 import { UserError } from "@/lib/user-error";
 
-/** Modele gönderilecek en fazla geçmiş mesaj (maliyeti sınırlı tutmak için). */
-const MAX_HISTORY = 30;
+/** Modele gönderilecek en fazla geçmiş mesaj (hız ve maliyeti dengede tutmak için). */
+const MAX_HISTORY = 16;
 
 export function toDTO(c: { id: number; scenario: string; messages: string; createdAt: Date }): ConversationDTO {
   return {
@@ -36,6 +36,11 @@ export async function startConversation(scenarioId: string) {
   return toDTO(conversation);
 }
 
+/** Sohbet oturumunu sil. */
+export async function deleteConversation(id: number) {
+  await db.conversation.deleteMany({ where: { id, profileId: await getProfileId() } });
+}
+
 /** Kullanıcı mesajını koça gönderir, cevabı ve düzeltmeleri kaydeder. */
 export async function sendMessage(conversationId: number, text: string) {
   const conversation = await db.conversation.findUniqueOrThrow({
@@ -52,7 +57,7 @@ export async function sendMessage(conversationId: number, text: string) {
   const options = {
     model: "smart" as const,
     effort: "low" as const, // sohbet hızlı olsun
-    maxTokens: 4000,
+    maxTokens: 1400,
     system: buildCoachSystemPrompt({
       scenario,
       cefrLevel: profile.cefrLevel,

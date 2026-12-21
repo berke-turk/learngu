@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,27 @@ import { mistakeLabel } from "@/lib/mistake-types";
 import { SCENARIO_CATEGORIES, scenarioText, type Scenario, type ScenarioCategory } from "@/lib/scenarios";
 import { cn } from "@/lib/utils";
 
+const ACTIVE_CONV_KEY = "learngu.speak.activeConversationId";
+
+function readActiveConvId(): number | null {
+  try {
+    const raw = sessionStorage.getItem(ACTIVE_CONV_KEY);
+    const id = raw ? Number(raw) : NaN;
+    return Number.isFinite(id) && id > 0 ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeActiveConvId(id: number | null) {
+  try {
+    if (id === null) sessionStorage.removeItem(ACTIVE_CONV_KEY);
+    else sessionStorage.setItem(ACTIVE_CONV_KEY, String(id));
+  } catch {
+    // yoksay
+  }
+}
+
 export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
   const t = useT().speak;
   const locale = useLocale();
@@ -25,23 +47,72 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
   const [recent, setRecent] = useState<ConversationDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<ScenarioCategory | "all">("all");
+  const restoredRef = useRef(false);
 
   useEffect(() => {
     if (conversation) return;
     api<ConversationDTO[]>("/api/speak/conversations")
-      .then(setRecent)
+      .then((list) => {
+        setRecent(list);
+        if (!restoredRef.current) {
+          restoredRef.current = true;
+          const activeId = readActiveConvId();
+          const found = activeId ? list.find((c) => c.id === activeId) : undefined;
+          if (found) setConversation(found);
+        }
+      })
       .catch((e: Error) => setError(e.message));
   }, [conversation]);
 
+  function openConversation(c: ConversationDTO) {
+    writeActiveConvId(c.id);
+    setConversation(c);
+  }
+
+  function closeConversation() {
+    writeActiveConvId(null);
+    setConversation(null);
+  }
+
   async function start(scenarioId: string) {
     setError(null);
+    const existing = recent.find((c) => c.scenario === scenarioId);
+    if (existing) {
+      openConversation(existing);
+      return;
+    }
     try {
-      setConversation(
-        await api<ConversationDTO>("/api/speak/conversations", {
-          method: "POST",
-          body: JSON.stringify({ scenario: scenarioId }),
-        }),
-      );
+      const created = await api<ConversationDTO>("/api/speak/conversations", {
+        method: "POST",
+        body: JSON.stringify({ scenario: scenarioId }),
+      });
+      openConversation(created);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function deleteRecent(id: number) {
+    setError(null);
+    try {
+      await api(`/api/speak/conversations/${id}`, { method: "DELETE" });
+      setRecent((prev) => prev.filter((c) => c.id !== id));
+      if (readActiveConvId() === id) writeActiveConvId(null);
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function resetActiveConversation(current: ConversationDTO) {
+    setError(null);
+    try {
+      await api(`/api/speak/conversations/${current.id}`, { method: "DELETE" });
+      const created = await api<ConversationDTO>("/api/speak/conversations", {
+        method: "POST",
+        body: JSON.stringify({ scenario: current.scenario }),
+      });
+      setRecent((prev) => [created, ...prev.filter((c) => c.id !== current.id)]);
+      openConversation(created);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -56,7 +127,8 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
         title={scenario ? text(scenario).title : conversation.scenario}
         voice={scenario?.voice}
         onChange={setConversation}
-        onBack={() => setConversation(null)}
+        onBack={closeConversation}
+        onReset={() => resetActiveConversation(conversation)}
       />
     );
   }
@@ -68,6 +140,51 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
         <p className="text-muted-foreground text-sm">{t.intro(scenarios.length)}</p>
       </div>
       {error && <ErrorBox message={error} />}
+
+      {recent.length > 0 && (
+        <section className="flex flex-col gap-2">
+          <div className="flex items-center gap-2">
+            <h2 className="text-lg font-bold">{t.recent}</h2>
+            <span className="text-muted-foreground text-xs">{recent.length}</span>
+          </div>
+          {recent.map((c) => {
+            const turns = c.messages.filter((m) => m.role === "user").length;
+            const sc = scenarios.find((s) => s.id === c.scenario);
+            return (
+              <div
+                key={c.id}
+                className="bg-card ring-foreground/[0.07] flex items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-sm ring-1"
+              >
+                <button
+                  type="button"
+                  onClick={() => openConversation(c)}
+                  className="hover:text-primary flex min-w-0 flex-1 items-center justify-between gap-3 text-left transition-colors"
+                >
+                  <span className="flex min-w-0 items-center gap-2 font-medium">
+                    <span aria-hidden>{sc?.icon ?? "💬"}</span>
+                    <span className="truncate">{sc ? text(sc).title : c.scenario}</span>
+                  </span>
+                  <span className="text-muted-foreground flex shrink-0 items-center gap-1 text-xs">
+                    {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
+                    <ChevronRight className="size-4" aria-hidden />
+                  </span>
+                </button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  onClick={() => deleteRecent(c.id)}
+                  aria-label={t.delete}
+                  title={t.delete}
+                  className="text-muted-foreground hover:text-destructive size-8 shrink-0"
+                >
+                  <Trash2 className="size-4" aria-hidden />
+                </Button>
+              </div>
+            );
+          })}
+        </section>
+      )}
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.groups}>
         {[{ id: "all" as const, titleTr: t.all, titleEn: t.all }, ...SCENARIO_CATEGORIES].map((c) => {
@@ -130,32 +247,6 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
           </section>
         );
       })}
-
-      {recent.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">{t.recent}</h2>
-          {recent.map((c) => {
-            const turns = c.messages.filter((m) => m.role === "user").length;
-            const sc = scenarios.find((s) => s.id === c.scenario);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setConversation(c)}
-                className="bg-card ring-foreground/[0.07] hover:bg-accent flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm ring-1 transition-colors"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <span aria-hidden>{sc?.icon ?? "💬"}</span>
-                  {sc ? text(sc).title : c.scenario}
-                </span>
-                <span className="text-muted-foreground">
-                  {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
     </main>
   );
 }
@@ -168,12 +259,14 @@ function ChatView({
   voice,
   onChange,
   onBack,
+  onReset,
 }: {
   conversation: ConversationDTO;
   title: string;
   voice?: string;
   onChange: (c: ConversationDTO) => void;
   onBack: () => void;
+  onReset?: () => void;
 }) {
   const L = useFillLang();
   const t = useT().speak;
@@ -334,6 +427,18 @@ function ChatView({
             </select>
           </div>
         )}
+        {onReset && (
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onReset}
+            aria-label={t.reset}
+            title={t.reset}
+            className={cn("text-muted-foreground hover:text-destructive size-8 shrink-0", !tts.supported && "ml-auto")}
+          >
+            <RotateCcw className="size-4" aria-hidden />
+          </Button>
+        )}
       </header>
       {tts.deviceVoiceMissing && (
         <p className="bg-muted text-muted-foreground border-b px-3 py-2 text-xs">{t.noDeviceVoice}</p>
@@ -346,7 +451,16 @@ function ChatView({
         {pending && (
           <>
             <Bubble role="user">{pending}</Bubble>
-            <p className="text-muted-foreground text-sm">{t.typing}</p>
+            <Bubble role="assistant">
+              <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                <span className="inline-flex items-center gap-1" aria-hidden>
+                  <span className="bg-primary/60 size-1.5 animate-bounce rounded-full [animation-delay:0ms]" />
+                  <span className="bg-primary/60 size-1.5 animate-bounce rounded-full [animation-delay:150ms]" />
+                  <span className="bg-primary/60 size-1.5 animate-bounce rounded-full [animation-delay:300ms]" />
+                </span>
+                <span>{t.typing}</span>
+              </span>
+            </Bubble>
           </>
         )}
         <div ref={bottomRef} />

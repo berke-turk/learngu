@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useT } from "@/components/i18n-provider";
+import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { usePassagePlayer } from "@/hooks/use-passage-player";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
-import type { ReadingDTO, ReadingStateDTO } from "@/lib/reading-types";
+import type { CompletedReadingDTO, ReadingDTO, ReadingStateDTO } from "@/lib/reading-types";
 import { cn } from "@/lib/utils";
 
 const SPEEDS: { value: number; label: "slow" | "normal" | "fast" }[] = [
@@ -18,6 +19,7 @@ const SPEEDS: { value: number; label: "slow" | "normal" | "fast" }[] = [
 
 export function ReadClient() {
   const m = useT();
+  const intl = useIntlLocale();
   const [state, setState] = useState<ReadingStateDTO | null>(null);
   const [reading, setReading] = useState<ReadingDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -25,12 +27,15 @@ export function ReadClient() {
   const [choosing, setChoosing] = useState(false);
   useStudyTimer("listening");
 
+  async function refreshState() {
+    const s = await api<ReadingStateDTO>("/api/read");
+    setState(s);
+    return s;
+  }
+
   useEffect(() => {
-    api<ReadingStateDTO>("/api/read")
-      .then((s) => {
-        setState(s);
-        setReading(s.reading);
-      })
+    refreshState()
+      .then((s) => setReading(s.reading))
       .catch((e: Error) => setError(e.message));
   }, []);
 
@@ -40,11 +45,42 @@ export function ReadClient() {
     try {
       setReading(await api<ReadingDTO>("/api/read", { method: "POST", body: JSON.stringify({ topic }) }));
       setChoosing(false);
+      void refreshState().catch(() => {});
       window.scrollTo({ top: 0 });
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setCreating(false);
+    }
+  }
+
+  async function openCompleted(id: number) {
+    setError(null);
+    try {
+      setReading(await api<ReadingDTO>(`/api/read/${id}`));
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function removeReading(id: number) {
+    setError(null);
+    try {
+      await api(`/api/read/${id}`, { method: "DELETE" });
+      if (reading?.id === id) setReading(null);
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              reading: prev.reading?.id === id ? null : prev.reading,
+              completedReadings: prev.completedReadings.filter((r) => r.id !== id),
+            }
+          : prev,
+      );
+    } catch (e) {
+      setError((e as Error).message);
     }
   }
 
@@ -68,23 +104,86 @@ export function ReadClient() {
         <ReadingView
           key={reading.id}
           reading={reading}
-          onChange={(r) =>
-            setReading((prev) => (prev?.id === r.id ? { ...r, answers: { ...prev.answers, ...r.answers } } : r))
-          }
+          onChange={(r) => {
+            setReading((prev) => (prev?.id === r.id ? { ...r, answers: { ...prev.answers, ...r.answers } } : r));
+            if (r.score !== null) void refreshState().catch(() => {});
+          }}
           onError={setError}
           onNew={() => setChoosing(true)}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={reading ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={reading ? () => setChoosing(false) : undefined}
+          />
+          {state.completedReadings.length > 0 && (
+            <CompletedReadingsList
+              items={state.completedReadings}
+              intl={intl}
+              onOpen={openCompleted}
+              onDelete={removeReading}
+            />
+          )}
+        </>
       )}
     </main>
+  );
+}
+
+function CompletedReadingsList({
+  items,
+  intl,
+  onOpen,
+  onDelete,
+}: {
+  items: CompletedReadingDTO[];
+  intl: string;
+  onOpen: (id: number) => void;
+  onDelete: (id: number) => void;
+}) {
+  const t = useT().read;
+  return (
+    <section className="flex flex-col gap-2.5">
+      <div className="flex items-center gap-2">
+        <h2 className="text-base font-bold">{t.completedReadings}</h2>
+        <span className="text-muted-foreground text-xs">{items.length}</span>
+      </div>
+      <div className="flex flex-col gap-2">
+        {items.map((item) => (
+          <div
+            key={item.id}
+            className="bg-card flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5"
+          >
+            <button
+              type="button"
+              onClick={() => onOpen(item.id)}
+              className="min-w-0 flex-1 text-left transition-opacity hover:opacity-80"
+            >
+              <span className="block truncate text-sm font-semibold">{item.title}</span>
+              <span className="text-muted-foreground block text-xs">
+                {item.topic} · {item.score}/{item.total} · {new Date(item.date).toLocaleDateString(intl)}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              onClick={() => onDelete(item.id)}
+              aria-label={t.deleteReading}
+              title={t.deleteReading}
+              className="text-muted-foreground hover:text-destructive size-8 shrink-0"
+            >
+              <Trash2 className="size-4" aria-hidden />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 
