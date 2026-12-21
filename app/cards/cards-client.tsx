@@ -234,62 +234,17 @@ export function CardsClient() {
           </CardContent>
         </Card>
       ) : card ? (
-        <Card>
-          <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
-            <div className="flex items-center gap-3">
-              <span data-speak className="text-3xl font-semibold">
-                {card.front}
-              </span>
-              <SpeakIcon text={card.front} tts={tts} t={t} />
-            </div>
-            <Badge variant="secondary">{t.sources[card.source] ?? card.source}</Badge>
-
-            {revealed ? (
-              <>
-                <hr className="w-full" />
-                <p className="text-xl">{card.back}</p>
-                {card.example && (
-                  <div className="flex flex-col gap-1">
-                    <p className="text-muted-foreground flex items-start gap-2 italic">
-                      <span data-speak>{card.example}</span>
-                      <SpeakIcon text={card.example} tts={tts} t={t} />
-                    </p>
-                    {card.exampleTr && <p className="text-muted-foreground/80 text-sm">{card.exampleTr}</p>}
-                  </div>
-                )}
-                <div className="grid w-full grid-cols-4 gap-2 pt-2">
-                  {RATINGS.map((r) => (
-                    <button
-                      key={r.value}
-                      type="button"
-                      disabled={busy}
-                      onClick={() => rate(r.value)}
-                      className={cn(
-                        "flex flex-col items-center rounded-lg border-2 px-1 py-2 text-sm transition-colors disabled:opacity-50",
-                        r.className,
-                      )}
-                    >
-                      <span className="font-medium">{t.ratings[r.value]}</span>
-                      <span className="text-muted-foreground text-xs">{card.intervals[r.value]}</span>
-                    </button>
-                  ))}
-                </div>
-                <p className="text-muted-foreground text-xs">{t.keyboard}</p>
-              </>
-            ) : (
-              <Button size="lg" className="mt-2 w-full" onClick={reveal}>
-                {t.showMeaning} <span className="text-xs opacity-70">{t.space}</span>
-              </Button>
-            )}
-            <button
-              type="button"
-              onClick={remove}
-              className="text-muted-foreground hover:text-destructive text-xs underline"
-            >
-              {t.delete}
-            </button>
-          </CardContent>
-        </Card>
+        <FlipCard
+          key={card.id}
+          card={card}
+          revealed={revealed}
+          busy={busy}
+          tts={tts}
+          t={t}
+          onToggleFlip={() => setRevealed((v) => !v)}
+          onRate={rate}
+          onDelete={remove}
+        />
       ) : (
         <EmptyState queue={queue} />
       )}
@@ -406,5 +361,241 @@ function SpeakIcon({
     >
       {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
     </button>
+  );
+}
+
+const SWIPE_THRESHOLD = 90;
+
+/**
+ * 3D çevrilebilen kelime kartı:
+ * - Masaüstünde karta tıklayarak veya Space ile 3D çevrilir; 1–4 tuşları ve alttaki butonlar korunur.
+ * - Dokunmatik ekranlarda (veya fareyle sürükleyerek) sola = Tekrar (1), sağa = İyi (3) olarak değerlendirilir.
+ */
+function FlipCard({
+  card,
+  revealed,
+  busy,
+  tts,
+  t,
+  onToggleFlip,
+  onRate,
+  onDelete,
+}: {
+  card: QueueDTO["due"][number];
+  revealed: boolean;
+  busy: boolean;
+  tts: ReturnType<typeof useSpeechSynthesis>;
+  t: ReturnType<typeof useT>["cards"];
+  onToggleFlip: () => void;
+  onRate: (rating: 1 | 2 | 3 | 4) => Promise<void> | void;
+  onDelete: () => Promise<void> | void;
+}) {
+  const [dragX, setDragX] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const [flying, setFlying] = useState<"left" | "right" | null>(null);
+  const gestureRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    locked: "horizontal" | "vertical" | null;
+    moved: boolean;
+  } | null>(null);
+
+  function isInteractiveTarget(target: EventTarget | null) {
+    return target instanceof HTMLElement && Boolean(target.closest("button, a, input, textarea, select"));
+  }
+
+  function handlePointerDown(e: React.PointerEvent<HTMLDivElement>) {
+    if (busy || flying) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    gestureRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      locked: null,
+      moved: false,
+    };
+  }
+
+  function handlePointerMove(e: React.PointerEvent<HTMLDivElement>) {
+    const g = gestureRef.current;
+    if (!g || g.pointerId !== e.pointerId || busy || flying) return;
+    const dx = e.clientX - g.startX;
+    const dy = e.clientY - g.startY;
+    if (!g.locked) {
+      if (Math.abs(dx) > 10 && Math.abs(dx) > Math.abs(dy) * 1.15) {
+        g.locked = "horizontal";
+        g.moved = true;
+        setIsDragging(true);
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // yoksay
+        }
+      } else if (Math.abs(dy) > 10) {
+        g.locked = "vertical";
+        return;
+      } else {
+        return;
+      }
+    }
+    if (g.locked === "horizontal") setDragX(dx);
+  }
+
+  function finishGesture(e: React.PointerEvent<HTMLDivElement>, cancelled = false) {
+    const g = gestureRef.current;
+    if (!g || g.pointerId !== e.pointerId) return;
+    gestureRef.current = null;
+    setIsDragging(false);
+
+    if (!cancelled && g.locked === "horizontal") {
+      if (dragX <= -SWIPE_THRESHOLD) {
+        setFlying("left");
+        setDragX(-360);
+        window.setTimeout(() => {
+          void Promise.resolve(onRate(1)).finally(() => {
+            setFlying(null);
+            setDragX(0);
+          });
+        }, 160);
+        return;
+      }
+      if (dragX >= SWIPE_THRESHOLD) {
+        setFlying("right");
+        setDragX(360);
+        window.setTimeout(() => {
+          void Promise.resolve(onRate(3)).finally(() => {
+            setFlying(null);
+            setDragX(0);
+          });
+        }, 160);
+        return;
+      }
+      setDragX(0);
+      return;
+    }
+
+    if (!cancelled && !g.moved && !isInteractiveTarget(e.target)) {
+      onToggleFlip();
+    }
+    setDragX(0);
+  }
+
+  const swipeRatio = Math.min(1, Math.abs(dragX) / SWIPE_THRESHOLD);
+  const swipeTint =
+    dragX < -16
+      ? `oklch(0.65 0.2 25 / ${0.18 * swipeRatio})`
+      : dragX > 16
+        ? `oklch(0.68 0.16 150 / ${0.18 * swipeRatio})`
+        : undefined;
+
+  return (
+    <div
+      className="flip-scene touch-pan-y select-none"
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={(e) => finishGesture(e, false)}
+      onPointerCancel={(e) => finishGesture(e, true)}
+      style={{
+        transform: `translateX(${dragX}px) rotate(${dragX * 0.03}deg)`,
+        transition: isDragging ? "none" : "transform 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+        opacity: flying ? 0.35 : 1,
+      }}
+    >
+      <div className={cn("flip-inner", revealed && "is-flipped")}>
+        {/* Ön yüz */}
+        <Card
+          className="flip-face cursor-pointer transition-shadow hover:shadow-md"
+          style={swipeTint ? { backgroundColor: swipeTint } : undefined}
+        >
+          <CardContent className="flex min-h-60 flex-col items-center justify-center gap-4 py-8 text-center">
+            <div className="flex items-center gap-3">
+              <span data-speak className="text-3xl font-semibold">
+                {card.front}
+              </span>
+              <SpeakIcon text={card.front} tts={tts} t={t} />
+            </div>
+            <Badge variant="secondary">{t.sources[card.source] ?? card.source}</Badge>
+            <Button
+              size="lg"
+              className="mt-2 w-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFlip();
+              }}
+            >
+              {t.showMeaning} <span className="text-xs opacity-70">{t.space}</span>
+            </Button>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onDelete();
+              }}
+              className="text-muted-foreground hover:text-destructive text-xs underline"
+            >
+              {t.delete}
+            </button>
+          </CardContent>
+        </Card>
+
+        {/* Arka yüz */}
+        <Card
+          className="flip-face flip-back cursor-pointer transition-shadow hover:shadow-md"
+          style={swipeTint ? { backgroundColor: swipeTint } : undefined}
+        >
+          <CardContent className="flex min-h-60 flex-col items-center justify-center gap-4 py-8 text-center">
+            <div className="flex items-center gap-3">
+              <span data-speak className="text-2xl font-semibold">
+                {card.front}
+              </span>
+              <SpeakIcon text={card.front} tts={tts} t={t} />
+            </div>
+            <hr className="w-full" />
+            <p className="text-xl font-medium">{card.back}</p>
+            {card.example && (
+              <div className="flex flex-col gap-1">
+                <p className="text-muted-foreground flex items-start justify-center gap-2 italic">
+                  <span data-speak>{card.example}</span>
+                  <SpeakIcon text={card.example} tts={tts} t={t} />
+                </p>
+                {card.exampleTr && <p className="text-muted-foreground/80 text-sm">{card.exampleTr}</p>}
+              </div>
+            )}
+            <div className="grid w-full grid-cols-4 gap-2 pt-2">
+              {RATINGS.map((r) => (
+                <button
+                  key={r.value}
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    void onRate(r.value);
+                  }}
+                  className={cn(
+                    "flex flex-col items-center rounded-lg border-2 px-1 py-2 text-sm transition-colors disabled:opacity-50",
+                    r.className,
+                  )}
+                >
+                  <span className="font-medium">{t.ratings[r.value]}</span>
+                  <span className="text-muted-foreground text-xs">{card.intervals[r.value]}</span>
+                </button>
+              ))}
+            </div>
+            <p className="text-muted-foreground text-xs">{t.keyboard}</p>
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                void onDelete();
+              }}
+              className="text-muted-foreground hover:text-destructive text-xs underline"
+            >
+              {t.delete}
+            </button>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
   );
 }
