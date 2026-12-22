@@ -37,6 +37,8 @@ Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, 
 - 🗓️ **Yeni tasarım:** günlük rota, 20 dakikadan başlayan hedefler, karanlık tema.
 - 🎤 **Masaüstünde mikrofon:** konuşma tanıma bilgisayarında çalışır.
 
+📄 Ayrıntılar ve düzeltilen hatalar: [0.3.0 güncelleme notları (PDF)](docs/Learngu-0.3.0-Guncelleme-Notlari.pdf)
+
 ## 👀 Özellik turu
 
 ### 🗓️ Bugünün rotası

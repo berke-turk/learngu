@@ -37,6 +37,8 @@ The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account,
 - 🗓️ **New design:** a daily route, goals from 20 minutes, dark theme.
 - 🎤 **Microphone in the desktop app:** speech recognition runs on your computer.
 
+📄 Details and fixed bugs: [0.3.0 release notes (PDF, in Turkish)](docs/Learngu-0.3.0-Guncelleme-Notlari.pdf)
+
 ## 👀 Take a tour
 
 ### 🗓️ Today's route
