@@ -1,6 +1,6 @@
 /**
  * Düzeltme kalitesi ölçümü (gerçek yerel model; `npm test`e dahil değil):
- *   npx tsx --conditions=react-server tests/eval-correction.mts de
+ *   npx tsx --conditions=react-server tests/eval-correction.mts de [ana dil] [tekrar] [yalnızca bunu içeren cümleler]
  * Doğru cümle değişmemeli, yanlış cümle beklenen hale gelmeli.
  */
 import dotenv from "dotenv";
@@ -11,9 +11,13 @@ const { getLanguage } = await import("@/lib/languages");
 const { normalize } = await import("@/lib/lesson-quality");
 const { targetPack } = await import("@/lib/prompts/target");
 const { buildSentenceCheckPrompt, sentenceCheckSchema } = await import("@/lib/prompts/writing");
+const { WRITING_TASKS } = await import("@/lib/writing-types");
 
-/** [cümle, kabul edilen düzeltmeler]; düzeltme yoksa cümle zaten doğru */
-const SETS: Record<string, [string, string[]][]> = {
+// Bazı hatalar yalnızca cümle bir metnin içindeyken çıkıyor
+const MAIL = "Hallo Anna, können wir unser Meeting verschieben? Morgen ich habe einen Termin beim Arzt. Ich habe am Vormittag nicht Zeit. Passt dir vielleicht der Donnerstag? Viele Grüße, Alex";
+
+/** [cümle, kabul edilen düzeltmeler, içinde geçtiği metin]; düzeltme yoksa cümle zaten doğru */
+const SETS: Record<string, [string, string[], string?][]> = {
   de: [
     ["Am Samstag ich habe mit mein Freund ins Kino gegangen.", ["Am Samstag bin ich mit meinem Freund ins Kino gegangen."]],
     ["Ich möchte ein Kaffee mit Milch, bitte.", ["Ich möchte einen Kaffee mit Milch, bitte."]],
@@ -27,6 +31,11 @@ const SETS: Record<string, [string, string[]][]> = {
     ["Heute Abend gehen wir zusammen essen.", []],
     ["Ich stehe jeden Tag um sieben Uhr auf.", []],
     ["Das Buch ist interessant, und ich lese es gern.", []],
+    ["Passt dir vielleicht der Donnerstag?", [], MAIL],
+    ["Der Termin am Montag passt mir gut.", []],
+    ["Mir gefällt der neue Film.", []],
+    ["Ich habe am Vormittag nicht Zeit.", ["Ich habe am Vormittag keine Zeit."], MAIL],
+    ["Ich habe nicht ein Auto.", ["Ich habe kein Auto."]],
   ],
   en: [
     ["Yesterday I have finished the report.", ["Yesterday I finished the report."]],
@@ -42,20 +51,39 @@ const SETS: Record<string, [string, string[]][]> = {
 
 const code = process.argv[2] ?? "de";
 const t = targetPack(code);
-const lang = getLanguage("tr");
+const lang = getLanguage(process.argv[3] ?? "tr");
+const repeat = Number(process.argv[4] ?? 1);
 let kept = 0;
 let fixed = 0;
 let rights = 0;
 let wrongs = 0;
+// Açıklamasız değişiklikler: ilk cevapta kaç tane, ikinci sorudan sonra kaçı doğru (lib/sentence-check.ts ile aynı kural)
+let unexplained = 0;
+let settled = 0;
+let before = 0;
 const started = Date.now();
-for (const [sentence, ok] of SETS[code]) {
-  const { system, prompt } = buildSentenceCheckPrompt({ sentence, text: sentence, task: "Write a short text.", level: "A2", lang, target: t });
-  const out = await callLocal({ system, history: [], prompt, schema: sentenceCheckSchema(t), maxTokens: 900 });
+const set = SETS[code].filter(([s]) => s.includes(process.argv[5] ?? ""));
+for (const [sentence, ok, text] of Array.from({ length: repeat }, () => set).flat()) {
+  const { system, prompt } = buildSentenceCheckPrompt({ sentence, text: text ?? sentence, task: text ? WRITING_TASKS.postpone.prompt : "Write a short text.", level: "A2", lang, target: t });
+  const ask = (p: string) => callLocal({ system, history: [], prompt: p, schema: sentenceCheckSchema(t), maxTokens: 900 });
+  const matches = (s: string) => (ok.length ? ok : [sentence]).some((o) => normalize(o) === normalize(applyGrammarRules(code, s).sentence));
+  const bare = (o: { corrected: string; errors: unknown[] }) => !o.errors.length && normalize(o.corrected) !== normalize(sentence);
+  let out = await ask(prompt);
+  before += Number(matches(out.corrected));
+  if (bare(out)) {
+    unexplained++;
+    const first = out.corrected;
+    const again = await ask(prompt);
+    out = bare(again) && normalize(again.corrected) !== normalize(first) ? { ...again, corrected: sentence } : again;
+    settled += Number(matches(out.corrected));
+    console.log("  ↻", sentence, "→", first, "→", again.corrected, `(${again.errors.length} hata)`);
+  }
   out.corrected = applyGrammarRules(code, out.corrected).sentence;
   const same = normalize(out.corrected) === normalize(sentence);
   const good = ok.length ? ok.some((o) => normalize(o) === normalize(out.corrected)) : same;
   if (ok.length) { wrongs++; fixed += Number(good); } else { rights++; kept += Number(good); }
   if (!good) console.log(good ? "  ✓" : "  ✗", sentence, "→", out.corrected, "|", out.errors.map((e) => `${e.type}: ${e.explanationTr}`).join(" / "));
 }
+console.log(`[${code}, ${lang.code}] ilk cevap doğru ${before}/${rights + wrongs}; açıklamasız değişiklik ${unexplained}, ikinci sorudan sonra doğru ${settled}`);
 console.log(`[${code}] doğru cümle korunan ${kept}/${rights}, yanlış düzeltilen ${fixed}/${wrongs}, ${((Date.now() - started) / 1000).toFixed(0)} sn`);
 process.exit(0);

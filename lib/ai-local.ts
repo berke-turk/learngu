@@ -109,7 +109,7 @@ export async function callLocal<S extends z.ZodType>(opts: {
     jsonSchema as Parameters<Llama["createGrammarForJsonSchema"]>[0],
   );
 
-  return enqueue(async () => {
+  const generate = async (retry: boolean) => {
     const sequence = context.getSequence();
     try {
       const session = new LlamaChatSession({ contextSequence: sequence });
@@ -127,14 +127,29 @@ export async function callLocal<S extends z.ZodType>(opts: {
         maxTokens: opts.maxTokens + THINK_TOKENS,
         // Qwen3 "düşünme" bütçesi: 0 = kapalı (hızlı); 500–1500 = daha isabetli ama yavaş
         budgets: { thoughtTokens: THINK_TOKENS },
-        temperature: 0.4,
+        temperature: retry ? 0.6 : 0.4,
+        ...(retry ? { repeatPenalty: { lastTokens: 96, penalty: 1.2 } } : {}),
       });
 
-      const parsed = opts.schema.safeParse(JSON.parse(text));
+      let json: unknown;
+      try {
+        json = JSON.parse(text);
+      } catch {
+        throw new Error("Yerel model cevabı yarıda bıraktı.");
+      }
+      const parsed = opts.schema.safeParse(json);
       if (!parsed.success) throw new Error(`Yerel model şemaya uymayan cevap verdi: ${parsed.error.message}`);
-      return parsed.data;
+      return parsed.data as z.infer<S>;
     } finally {
       sequence.dispose();
     }
-  });
+  };
+
+  // Model ara sıra aynı kelimeye takılıp cevabı yarıda bırakıyor: tekrarı cezalandırarak bir kez daha denenir
+  return enqueue(() =>
+    generate(false).catch((err: Error) => {
+      console.warn("[ai-local] cevap kullanılamadı, bir kez daha deneniyor:", err.message);
+      return generate(true);
+    }),
+  );
 }

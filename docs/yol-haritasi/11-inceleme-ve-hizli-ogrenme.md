@@ -58,6 +58,11 @@ Android: cihaz içi veritabanı yaklaşımı onun sürümünden. Fark: `mobile/`
 
 12 cümlelik küçük ölçümde (`tests/eval-correction.mts`) cümle denetçisi doğru cümlelerin 6/6'sını korudu, yanlışların 4/6'sını düzeltti; kaçan iki "haben/sein" hatası için kodla kesin kural eklendi (`lib/grammar-rules.ts`). Kural bu sete bakılarak yazıldığı için sonraki 12/12 sonucu genel başarı sayılmamalı.
 
+Sonraki ölçüm (22 Aralık 2026, 17 cümle, ana dil Türkçe ve İngilizce): doğru cümlelerin 9/9'u korundu, yanlışların 8/8'i düzeldi.
+Uygulama içinde aynı mektup ardı ardına denetletilince doğru "Passt dir vielleicht der Donnerstag?" cümlesi 6 denemenin 4'ünde
+bozuluyordu; kural notu ve açıklamasız değişiklikte ikinci soru eklendikten sonra 10 denemede hiç bozulmadı. Yarıda kalan yerel
+cevap da artık bir kez yeniden denenir. Sayılar küçük; açıklamalar hâlâ yanlış olabiliyor.
+
 ## Kalanlar
 
 - Almanca, Fransızca ve Rusça için seviye testi bankası; Almanca içeriğin ana dili Almanca biri tarafından okunması.

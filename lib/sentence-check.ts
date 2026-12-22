@@ -25,6 +25,20 @@ export async function checkSentence(opts: Parameters<typeof buildSentenceCheckPr
       ({ data, callId } = retry);
     }
   }
+  // Cümleyi değiştirip hata yazmamak şüphelidir: doğru cümleyi bozuyor olabilir ("Passt dir der Donnerstag?" →
+  // "am Donnerstag"). Aynı soru baştan sorulur. İki cevap aynı düzeltmede birleşirse düzeltme kalır; ikisi de
+  // açıklamasız ve farklıysa öğrencinin cümlesine dokunulmaz.
+  const unexplained = (d: typeof data) => !!d.corrected.trim() && !d.errors.length && normalize(d.corrected) !== normalize(sentence);
+  if (unexplained(data)) {
+    const retry = await ask(prompt);
+    const agreed = normalize(retry.data.corrected) === normalize(data.corrected);
+    const settled = unexplained(retry.data) && !agreed ? { corrected: sentence, errors: [] } : retry.data;
+    if (!agreed || settled.errors.length) {
+      await addLabel(callId, { verdict: "bad", source: "rule", reason: "change_without_error", corrected: settled });
+    }
+    data = settled;
+    callId = retry.callId;
+  }
   // Modelin kaçırdığı kesin kurallar kodla tamamlanır (lib/grammar-rules.ts)
   const fromModel = data.corrected.trim() || sentence;
   const { sentence: corrected, fixes } = applyGrammarRules(target.code, fromModel);
