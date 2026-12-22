@@ -17,7 +17,7 @@
     "test": "node --conditions=react-server --import tsx --test \"tests/*.test.ts\"",
     "desktop": "next build && electron electron",
     "desktop:open": "electron electron",
-    "dist": "node scripts/sync-version.mjs && next build && node scripts/stage-desktop.mjs && electron-builder --win"
+    "dist": "node scripts/sync-version.mjs && next build && node scripts/stage-desktop.mjs && electron-builder --win --publish never"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.18.0",

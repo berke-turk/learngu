@@ -33,6 +33,7 @@ jobs:
       - run: npm ci
       - run: npx prisma generate
       - run: npm test
+      # dist, electron-builder'a "--publish never" verir: etiketli derlemede kendisi yayımlamaya kalkıp anahtar bulamayınca duruyordu
       - run: npm run dist
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
