@@ -50,13 +50,17 @@ jobs:
         with:
           distribution: temurin
           java-version: 21
+          cache: gradle
       - run: npm ci
       - run: npx prisma generate
       - run: npm ci
         working-directory: mobile
       - run: npm run sync
         working-directory: mobile
-      - run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
+      # Aynı kod bir kez GitHub'ın makinesinde düşüp başka yerde geçti: bir kez daha denenir, ikincisinde ayrıntı yazılır
+      - run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon || ./gradlew assembleDebug --no-daemon --stacktrace
         working-directory: mobile/android
       - uses: actions/upload-artifact@v7
         with:
