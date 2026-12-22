@@ -39,6 +39,8 @@ export type TopicOption = { type: string; label: string; score: number };
 
 export type LessonStateDTO = {
   lesson: LessonDTO | null;
+  /** Bitmiş dersler, yeniden eskiye */
+  completed: { id: number; date: string; topicLabel: string; titleTr: string; score: number; total: number }[];
   suggestedTopic: string;
   /** Seçilebilecek konular; zayıf konu puanına göre sıralı. */
   topics: TopicOption[];

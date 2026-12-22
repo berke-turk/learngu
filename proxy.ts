@@ -11,12 +11,16 @@ const PROFILE_COOKIE = "lg_profile";
  * - diğerleri: APP_PASSWORD ile giriş çerezi gerekir; parola tanımlı değilse erişim kapalı.
  */
 export async function proxy(request: NextRequest) {
+  if (isForeignWrite(request)) {
+    return NextResponse.json({ error: "Cross-site request blocked" }, { status: 403 });
+  }
   if (isLocalRequest(request.headers)) return withProfile(request);
 
   const password = process.env.APP_PASSWORD;
   if (!password) {
     return new NextResponse(
-      "Uzaktan erişim kapalı. Bilgisayardaki .env.local dosyasına APP_PASSWORD ekleyip sunucuyu yeniden başlat.",
+      "Uzaktan erişim kapalı. Bilgisayardaki .env.local dosyasına APP_PASSWORD ekleyip sunucuyu yeniden başlat.\n" +
+        "Remote access is off. Add APP_PASSWORD to .env.local on the computer and restart the server.",
       { status: 403, headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
@@ -26,12 +30,21 @@ export async function proxy(request: NextRequest) {
 
   const { pathname, search } = request.nextUrl;
   if (pathname.startsWith("/api/")) {
-    return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+    return NextResponse.json({ error: "Giriş gerekli / Sign-in required" }, { status: 401 });
   }
   const url = request.nextUrl.clone();
   url.pathname = "/login";
   url.search = `?next=${encodeURIComponent(pathname + search)}`;
   return NextResponse.redirect(url);
+}
+
+/**
+ * Kullanıcının tarayıcısında açık başka bir site 127.0.0.1'e istek yollayabilir (ör. API adresini
+ * değiştirmek için). Tarayıcı bunu Sec-Fetch-Site ile bildirir; veri değiştiren böyle istekler kabul edilmez.
+ */
+function isForeignWrite(request: NextRequest) {
+  if (request.method === "GET" || request.method === "HEAD") return false;
+  return request.headers.get("sec-fetch-site") === "cross-site";
 }
 
 /**

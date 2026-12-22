@@ -48,7 +48,7 @@ function shuffle<T>(arr: T[]): T[] {
 const BLANK = /_{2,}/;
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 /** Kelime karşılaştırması için sadeleştir: "Named." → "named" */
-const wordKey = (w: string) => w.toLowerCase().replace(/[‘’`´]/g, "'").replace(/^[^\w']+|[^\w']+$/g, "");
+const wordKey = (w: string) => w.toLowerCase().replace(/[‘’`´]/g, "'").replace(/^[^\p{L}\p{N}_']+|[^\p{L}\p{N}_']+$/gu, "");
 
 export type BlankIssue = "missing_blank" | "blank_overlap";
 
@@ -66,7 +66,7 @@ export function repairBlank(prompt: string, answer: string): { prompt: string; i
 
   const blank = BLANK.exec(prompt);
   if (!blank) {
-    const re = new RegExp(`(^|[^\\w'])(${ans.map(escapeRe).join("\\s+")})(?![\\w'])`, "i");
+    const re = new RegExp(`(^|[^\\p{L}\\p{N}_'])(${ans.map(escapeRe).join("\\s+")})(?![\\p{L}\\p{N}_'])`, "iu");
     if (!re.test(prompt)) return { prompt, issue: null };
     return { prompt: prompt.replace(re, (_, pre: string) => `${pre}___`), issue: "missing_blank" };
   }
@@ -82,7 +82,7 @@ export function repairBlank(prompt: string, answer: string): { prompt: string; i
     const head = afterTokens.slice(0, k).map((m) => wordKey(m[0]));
     if (tail.every((w, i) => w && w === head[i])) {
       const last = afterTokens[k - 1];
-      const core = last[0].match(/^(.*?[\w'])[^\w']*$/)?.[1] ?? last[0]; // sondaki noktalama kalsın
+      const core = last[0].match(/^(.*[\p{L}\p{N}_'])[^\p{L}\p{N}_']*$/u)?.[1] ?? last[0]; // sondaki noktalama kalsın
       after = after.slice(last.index! + core.length);
       changed = true;
       break;
@@ -94,7 +94,7 @@ export function repairBlank(prompt: string, answer: string): { prompt: string; i
   for (let k = Math.min(ans.length, beforeTokens.length); k >= 1; k--) {
     const lead = ans.slice(0, k).map(wordKey);
     const tail = beforeTokens.slice(beforeTokens.length - k).map((m) => wordKey(m[0]));
-    if (lead.every((w, i) => w && w === tail[i]) && !/[^\w']$/.test(beforeTokens.at(-1)![0])) {
+    if (lead.every((w, i) => w && w === tail[i]) && !/[^\p{L}\p{N}_']$/u.test(beforeTokens.at(-1)![0])) {
       before = before.slice(0, beforeTokens[beforeTokens.length - k].index);
       changed = true;
       break;
@@ -158,13 +158,25 @@ export function scriptCheck(lang: string, targetScripts: readonly Script[] = [])
 export type Problem = {
   /** Alıştırma sırası (0'dan); ders geneliyle ilgiliyse -1. */
   index: number;
-  code: "foreign_script" | "no_blank" | "duplicate_exercise" | "bad_options" | "missing_hint" | "ambiguous";
+  code: "foreign_script" | "no_blank" | "duplicate_exercise" | "bad_options" | "missing_hint" | "ambiguous" | "ungrammatical";
   /** Modele verilecek açıklama (İngilizce). */
   text: string;
 };
 
 /** Ölümcül sorunlar: düzeltme denemesinden sonra da sürerse soru dersten çıkarılır. */
 const DROP_CODES = new Set<Problem["code"]>(["foreign_script", "no_blank", "bad_options"]);
+
+/** Alıştırmanın doğru cevapla tamamlanmış cümlesi: "Wir ___ müde. (sein)" + "sind" → "Wir sind müde." */
+function solved(ex: Exercise) {
+  if (ex.kind === "translate") return ex.answer;
+  return ex.prompt
+    .replace(/\s*\([^)]*\)/g, "")
+    .replace(/_{2,}/, ex.answer)
+    .trim();
+}
+
+/** Cümle dil bilgisi açısından doğru mu? (lib/sentence-check.ts) */
+export type GrammarCheck = (sentence: string) => Promise<boolean>;
 
 /** Aynı cümle mi? Boşluk, ipucu parantezi ve noktalama yok sayılır. */
 function sentenceKey(ex: Exercise) {
@@ -291,7 +303,11 @@ export async function ensureLessonQuality(
   lesson: { system: string; prompt: string },
   lang: string,
   t: TargetPack,
+  isCorrect?: GrammarCheck,
 ): Promise<QualityResult> {
+  // Denetçi çalışmazsa soruyu suçlama
+  const passes: GrammarCheck = async (s) => (isCorrect ? isCorrect(s).catch(() => true) : true);
+  const UNGRAMMATICAL = "the sentence with the correct answer in it is not correct. Check gender, case and verb form.";
   const first = sanitize(raw);
   const reasons = new Set(first.issues);
   const exercises = [...first.draft.exercises];
@@ -304,7 +320,9 @@ export async function ensureLessonQuality(
   } catch (e) {
     console.warn("[lesson] denetçi çalışmadı:", (e as Error).message);
   }
-  const problems = [...ruleProblems, ...verifierProblems];
+  const grammar = await Promise.all(exercises.map((ex) => passes(solved(ex))));
+  const grammarProblems = grammar.flatMap((ok, index): Problem[] => (ok ? [] : [{ index, code: "ungrammatical", text: UNGRAMMATICAL }]));
+  const problems = [...ruleProblems, ...verifierProblems, ...grammarProblems];
   for (const p of problems) reasons.add(p.code);
 
   for (const i of badIndexes(problems).slice(0, MAX_REWRITES)) {
@@ -335,6 +353,7 @@ export async function ensureLessonQuality(
         if (!own.length && candidate.kind === "multiple_choice") {
           own.push(...(await verifyLesson({ ...draft, exercises: [candidate] }, t).catch(() => [])));
         }
+        if (!own.length && !(await passes(solved(candidate)))) own.push({ index: i, code: "ungrammatical", text: UNGRAMMATICAL });
         if (!own.length) {
           exercises[i] = candidate;
           draft = { ...draft, exercises };
@@ -351,13 +370,17 @@ export async function ensureLessonQuality(
   // Hâlâ ölümcül sorunu olan soruları çıkar; ders geneli yabancı karakterleri temizle.
   const remaining = findRuleProblems(draft, lang, t.scripts);
   const stillAmbiguous = verifierProblems.filter((p) => exercises[p.index] === first.draft.exercises[p.index]);
-  const dropped = [...new Set(remaining.filter((p) => p.index >= 0 && DROP_CODES.has(p.code)).map((p) => p.index))];
+  // Dil bilgisi yanlış kalan soru öğretmez, yanlış öğretir: her durumda çıkar
+  const stillWrong = grammarProblems.filter((p) => exercises[p.index] === first.draft.exercises[p.index]).map((p) => p.index);
+  const dropped = [...new Set([...remaining.filter((p) => p.index >= 0 && DROP_CODES.has(p.code)).map((p) => p.index), ...stillWrong])];
+  const goodExamples = await Promise.all(draft.examples.map((e) => passes(e.en)));
+  if (goodExamples.includes(false)) reasons.add("ungrammatical");
   const sc = scriptCheck(lang, t.scripts);
   const final: LessonDraft = {
     ...draft,
     titleTr: sc.cleanNative(draft.titleTr),
     explanationTr: sc.cleanNative(draft.explanationTr),
-    examples: draft.examples.filter((e) => !sc.en.test(e.en) && !sc.native.test(e.tr)),
+    examples: draft.examples.filter((e, i) => goodExamples[i] && !sc.en.test(e.en) && !sc.native.test(e.tr)),
     exercises: exercises.filter((_, i) => !dropped.includes(i)),
   };
 
@@ -370,7 +393,7 @@ export async function ensureLessonQuality(
   return {
     draft: final,
     reasons: [...reasons].sort(),
-    source: verifierProblems.length ? "verifier" : "rule",
+    source: verifierProblems.length || grammarProblems.length ? "verifier" : "rule",
     corrected: reasons.size && complete ? final : null,
     dropped,
     rewritten: badIndexes(problems)

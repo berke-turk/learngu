@@ -1,0 +1,136 @@
+# "v1.2.3" etiketi gönderilince: Windows kurulumu ve Android APK derlenir, TASLAK bir release açılır.
+# Yayımlamak elle yapılır (GitHub → Releases → taslağı aç → Publish). Ayrıntılar: docs/YAYINLAMA.md
+name: Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      # Etiket ile sürüm farklıysa dur: 0.2.1 kurulumu v0.2.0 etiketiyle yayımlanınca güncelleme görünmemişti
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "::error::Etiket $GITHUB_REF_NAME, package.json $version"; exit 1; }
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    env:
+      SIGNPATH_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npm test
+      - run: npm run dist
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+      - name: İmzasız kurulumu yükle
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-unsigned
+          path: dist/Learngu-Setup-*.exe
+          retention-days: 7
+      # SignPath Foundation onayı gelip gizli anahtar eklenince kendiliğinden devreye girer
+      - name: SignPath ile imzala
+        if: env.SIGNPATH_TOKEN != ''
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: learngu
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: installer
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          # Her sürüm SignPath'te elle onaylanır: bekleme süresi uzun
+          wait-for-completion-timeout-in-seconds: 14400
+          output-artifact-directory: dist-signed
+      - name: İmzalı dosyayı yerine koy
+        if: env.SIGNPATH_TOKEN != ''
+        shell: bash
+        run: cp dist-signed/Learngu-Setup-*.exe dist/
+      # İmza dosyanın özetini değiştirir; latest.yml yenilenmezse uygulama içi güncelleme dosyayı reddeder
+      - run: node scripts/write-latest-yml.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows
+          path: |
+            dist/Learngu-Setup-*.exe
+            dist/latest.yml
+          retention-days: 7
+
+  android:
+    needs: check
+    runs-on: ubuntu-latest
+    env:
+      ELECTRON_SKIP_BINARY_DOWNLOAD: "1"
+      NODE_LLAMA_CPP_SKIP_DOWNLOAD: "true"
+      KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      # Sabit anahtar olmadan derlenen APK bir sonraki sürümle güncellenemez: anahtar yoksa APK yayımlanmaz
+      - if: env.KEYSTORE == ''
+        run: echo "::warning::ANDROID_KEYSTORE_BASE64 yok, APK derlenmedi (docs/YAYINLAMA.md)"
+      - if: env.KEYSTORE != ''
+        uses: actions/checkout@v5
+      - if: env.KEYSTORE != ''
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - if: env.KEYSTORE != ''
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+      - if: env.KEYSTORE != ''
+        run: |
+          npm ci
+          npx prisma generate
+          cd mobile
+          npm ci
+          npm run sync
+          printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/release.keystore"
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --no-daemon
+          mv app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/Learngu-${GITHUB_REF_NAME#v}.apk"
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+      - if: env.KEYSTORE != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: Learngu-*.apk
+          retention-days: 7
+
+  draft:
+    needs: [windows, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: windows
+          path: files
+      - uses: actions/download-artifact@v7
+        continue-on-error: true
+        with:
+          name: android
+          path: files
+      - run: gh release create "$GITHUB_REF_NAME" files/* --draft --title "Learngu $GITHUB_REF_NAME" --generate-notes --repo "$GITHUB_REPOSITORY"
+        env:
+          GH_TOKEN: ${{ github.token }}

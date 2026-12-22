@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
 import { api } from "@/lib/api-client";
 import type { CardListItem } from "@/lib/card-types";
+import { withoutArticle } from "@/lib/typing";
 import { cn } from "@/lib/utils";
 
 type Filter = "all" | "new" | "learning" | "learned" | "hard";
@@ -153,7 +154,7 @@ export function WordsClient() {
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-extrabold">{m.meta.words}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{m.meta.words}</h1>
         <Link href="/cards" className="text-muted-foreground hover:text-foreground text-sm underline">
           {t.back}
         </Link>
@@ -308,8 +309,15 @@ function WordRow({
           className="accent-primary size-4 shrink-0"
         />
         <button type="button" onClick={onToggleOpen} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-          <span className="w-8 shrink-0 text-center text-2xl" aria-hidden>
-            {c.emoji ?? ""}
+          {/* Emojisi olmayan kelimede baş harf: liste hizalı kalsın (korayaclan, PR #5) */}
+          <span
+            aria-hidden
+            className={cn(
+              "flex size-8 shrink-0 items-center justify-center",
+              c.emoji ? "text-2xl" : "bg-secondary text-secondary-foreground rounded-full text-sm font-bold",
+            )}
+          >
+            {c.emoji ?? [...withoutArticle(c.front)][0]}
           </span>
           <span className="min-w-0 flex-1">
             <span className="block truncate font-semibold">{c.front}</span>

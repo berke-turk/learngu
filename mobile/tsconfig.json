@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "types": ["vite/client"],
+    "plugins": [],
+    "paths": { "@/*": ["../*"] }
+  },
+  "include": ["src", "vite.config.ts", "capacitor.config.ts", "../.next/types/**/*.ts", "../next-env.d.ts"],
+  "exclude": ["node_modules", "dist", "android"]
+}

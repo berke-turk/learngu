@@ -1,6 +1,7 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
+import { apiProfiles, LIVE_MODELS, type LiveEngine, type StoredApis } from "@/lib/ai-config";
 
 /**
  * Uygulama ayarları ve veri klasörü.
@@ -21,17 +22,17 @@ export const HF_CACHE_DIR = process.env.LEARNGU_DATA_DIR
 
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
 
-export type Settings = {
+export type Settings = StoredApis & {
   provider?: "local" | "anthropic" | "openai";
   /** Yerel GGUF modelinin tam yolu */
   localModelPath?: string;
   /** Claude API anahtarı (yalnızca bu bilgisayarda, düz metin olarak saklanır) */
   anthropicKey?: string;
-  /** OpenAI uyumlu API (ChatGPT, Gemini, OpenRouter, Ollama...): hazır ayar, adres, model, anahtar */
-  openaiPreset?: "openai" | "gemini" | "custom";
-  openaiBaseUrl?: string;
-  openaiModel?: string;
-  openaiKey?: string;
+  /** Kullanıcının elle gösterdiği GGUF: başka modele geçince unutulmasın */
+  ownModelPath?: string;
+  /** Canlı konuşma: genel modelden bağımsız seçilir (lib/live.ts) */
+  liveEngine?: LiveEngine;
+  liveModels?: Partial<Record<LiveEngine, string>>;
 };
 
 export function readSettings(): Settings {
@@ -54,15 +55,32 @@ export function aiProviderSetting(): "local" | "anthropic" | "openai" {
   return p === "anthropic" || p === "openai" ? p : "local";
 }
 
-/** OpenAI uyumlu API ayarları (.env: OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_API_KEY). */
+/** Kayıtlı bütün API ayarları (.env: OPENAI_BASE_URL, OPENAI_MODEL, OPENAI_API_KEY → "custom"). */
+export function allApis() {
+  const all = apiProfiles(readSettings());
+  const env = process.env;
+  const baseUrl = all.custom.baseUrl || env.OPENAI_BASE_URL || "";
+  // .env'deki anahtar yalnızca .env'deki adrese aittir
+  const envKey = baseUrl === env.OPENAI_BASE_URL ? (env.OPENAI_API_KEY ?? "") : "";
+  all.custom = { baseUrl, model: all.custom.model || env.OPENAI_MODEL || "", key: all.custom.key || envKey };
+  return all;
+}
+
+/** Genel model olarak seçili API servisi. */
 export function openAISettings() {
+  const preset = readSettings().openaiPreset ?? "custom";
+  return { preset, ...allApis()[preset] };
+}
+
+/** Canlı konuşma ayarı. API motorları, aynı servisin genel anahtarını kullanır. */
+export function liveSettings() {
   const s = readSettings();
-  return {
-    preset: s.openaiPreset ?? "custom",
-    baseUrl: s.openaiBaseUrl || process.env.OPENAI_BASE_URL || "",
-    model: s.openaiModel || process.env.OPENAI_MODEL || "",
-    key: s.openaiKey || process.env.OPENAI_API_KEY || "",
+  const engine = s.liveEngine ?? "local";
+  const models = {
+    openai: s.liveModels?.openai || LIVE_MODELS.openai[0],
+    gemini: s.liveModels?.gemini || LIVE_MODELS.gemini[0],
   };
+  return { engine, models };
 }
 
 export function localModelPathSetting(): string | undefined {
@@ -78,7 +96,7 @@ export function needsSetup(): boolean {
   if (aiProviderSetting() === "anthropic") return !anthropicKeySetting() && !process.env.ANTHROPIC_AUTH_TOKEN;
   if (aiProviderSetting() === "openai") {
     const o = openAISettings();
-    return !o.baseUrl || !o.model;
+    return !o.baseUrl || !o.model || (o.preset !== "custom" && !o.key);
   }
   const modelPath = localModelPathSetting();
   return !modelPath || !fs.existsSync(/*turbopackIgnore: true*/ modelPath);

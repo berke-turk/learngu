@@ -49,6 +49,22 @@ export const MISTAKE_TYPES = {
   ru_numbers: "Numbers and the case after them",
   ru_negation: "Negation (не/нет)",
   ru_word_order: "Word order",
+  // Almanca (hedef dil "de")
+  de_cases: "Cases (Akkusativ/Dativ: den/dem)",
+  de_gender: "Gender (der/die/das)",
+  de_verb_forms: "Verb conjugation",
+  de_word_order: "Word order (verb position)",
+  de_separable: "Separable verbs (aufstehen)",
+  de_modals: "Modal verbs (können, müssen)",
+  de_perfekt: "Perfekt (haben/sein)",
+  de_praeteritum: "Präteritum (war, hatte)",
+  de_prepositions: "Prepositions and their case",
+  de_pronouns: "Pronouns (mich/mir, ihn/ihm)",
+  de_plurals: "Plural forms",
+  de_adjectives: "Adjective endings",
+  de_negation: "Negation (nicht/kein)",
+  de_questions: "Question forms",
+  de_konjunktiv: "Konjunktiv II (würde, hätte)",
 } as const;
 
 export type MistakeType = keyof typeof MISTAKE_TYPES;
@@ -70,6 +86,11 @@ export const MISTAKE_TYPES_BY_TARGET: Record<string, readonly MistakeType[]> = {
   ru: [
     "ru_cases", "ru_gender", "ru_agreement", "ru_aspect", "ru_verb_forms", "ru_motion", "ru_prepositions",
     "ru_pronouns", "ru_numbers", "ru_negation", "ru_word_order",
+    "vocabulary", "collocations", "register", "spelling", "other",
+  ],
+  de: [
+    "de_cases", "de_gender", "de_verb_forms", "de_word_order", "de_separable", "de_modals", "de_perfekt", "de_praeteritum",
+    "de_prepositions", "de_pronouns", "de_plurals", "de_adjectives", "de_negation", "de_questions", "de_konjunktiv",
     "vocabulary", "collocations", "register", "spelling", "other",
   ],
 };

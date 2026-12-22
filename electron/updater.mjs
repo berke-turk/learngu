@@ -38,10 +38,11 @@ export function parseLatestYml(text) {
  */
 export function pickUpdate(release, current) {
   if (!release || release.draft || release.prerelease) return null;
-  const version = String(release.tag_name ?? "").replace(/^v/i, "");
-  if (!version || compareVersions(version, current) <= 0) return null;
   const assets = Array.isArray(release.assets) ? release.assets : [];
   const exe = assets.find((a) => /^Learngu-Setup-.*\.exe$/i.test(a.name));
+  // Sürüm, kurulacak dosyanın adından okunur; etiket yanlış yazılmış olabilir (0.2.1, v0.2.0 etiketiyle yayımlandı)
+  const version = /^Learngu-Setup-(\d+(?:\.\d+)+)/i.exec(exe?.name ?? "")?.[1] ?? String(release.tag_name ?? "").replace(/^v/i, "");
+  if (!version || compareVersions(version, current) <= 0) return null;
   const yml = assets.find((a) => a.name === "latest.yml");
   if (!exe || !yml) return null; // doğrulanamayan bir dosyayı kurmayız
   return {

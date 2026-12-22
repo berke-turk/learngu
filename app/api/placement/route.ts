@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { errorResponse } from "@/lib/api-error";
+import { seedBeginner } from "@/lib/core-deck";
 import { buildTest, getPlacementState, submitPlacement } from "@/lib/placement";
 import type { PlacementSubmitDTO } from "@/lib/placement-types";
 
@@ -23,7 +24,9 @@ export async function POST(request: Request) {
     const speaking = Object.fromEntries(
       Object.entries(body.speaking ?? {}).map(([k, v]) => [k, String(v).slice(0, 3000)]),
     );
-    return Response.json(await submitPlacement({ answers: body.answers, speaking }));
+    const result = await submitPlacement({ answers: body.answers, speaking });
+    await seedBeginner();
+    return Response.json(result);
   } catch (err) {
     return errorResponse(err);
   }

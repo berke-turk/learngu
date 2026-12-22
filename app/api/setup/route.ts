@@ -11,7 +11,10 @@ import {
   setAnthropicKey,
   setOpenAI,
   setLocalModelFile,
-  switchToLocal,
+  setLive,
+  forgetKey,
+  switchModel,
+  downloadSTT,
   type ModelChoiceId,
 } from "@/lib/setup";
 
@@ -35,7 +38,9 @@ export async function GET() {
   }
 }
 
-// { action: "download", modelId } | { action: "cancel" } | { action: "file", path } | { action: "anthropic", key } | { action: "openai", preset, baseUrl?, model, key } | { action: "local" } | { action: "language", code }
+// { action: "download", modelId } | { action: "cancel" } | { action: "file", path } | { action: "anthropic", key } | { action: "openai", preset, baseUrl?, model, key } |
+// { action: "use", id } (inmiş yerel model ya da ayarlı servis) | { action: "forget", id } | { action: "live", engine, model?, key? } |
+// { action: "stt" } (konuşma tanıma modelini indir) | { action: "language", code }
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
@@ -47,6 +52,8 @@ export async function POST(request: Request) {
       preset?: string;
       baseUrl?: string;
       model?: string;
+      id?: string;
+      engine?: string;
     };
     switch (body.action) {
       case "download":
@@ -64,8 +71,17 @@ export async function POST(request: Request) {
       case "openai":
         setOpenAI(body);
         break;
-      case "local":
-        switchToLocal();
+      case "use":
+        switchModel(String(body.id ?? ""));
+        break;
+      case "forget":
+        forgetKey(String(body.id ?? ""));
+        break;
+      case "live":
+        setLive(body);
+        break;
+      case "stt":
+        downloadSTT();
         break;
       case "language":
         if (!isLanguageCode(body.code)) return Response.json({ error: "Unknown language" }, { status: 400 });

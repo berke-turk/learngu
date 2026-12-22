@@ -3,7 +3,7 @@ import { db } from "@/lib/db";
 import { deleteProfile, parseProfileInput, type ProfileInput } from "@/lib/profile";
 import { UserError } from "@/lib/user-error";
 
-// Profili düzenle: { name?, avatar?, nativeLanguage?, targetLanguage? }
+// Profili düzenle: { name?, avatar?, nativeLanguage?, targetLanguage?, dailyGoalMinutes? }
 export async function PATCH(request: Request, ctx: RouteContext<"/api/profiles/[id]">) {
   try {
     const id = Number((await ctx.params).id);
@@ -13,7 +13,18 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/profiles/[
     const native = data.nativeLanguage ?? current.nativeLanguage;
     const target = data.targetLanguage ?? current.targetLanguage;
     if (native === target) throw new UserError("profileSameLanguage");
-    await db.profile.update({ where: { id }, data });
+    let restart = {};
+    if (target !== current.targetLanguage) {
+      // Dolu bir profilde dil değişirse iki dilin kartları, hataları ve seviyesi karışır
+      const [cards, lessons, conversations] = await Promise.all([
+        db.card.count({ where: { profileId: id } }),
+        db.lesson.count({ where: { profileId: id } }),
+        db.conversation.count({ where: { profileId: id } }),
+      ]);
+      if (cards || lessons || conversations) throw new UserError("profileTargetLocked", 409);
+      restart = { placementDone: false, placementResult: null, levelProgress: 0 };
+    }
+    await db.profile.update({ where: { id }, data: { ...data, ...restart } });
     return Response.json({ ok: true });
   } catch (err) {
     return errorResponse(err);

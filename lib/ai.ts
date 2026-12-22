@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { logCall, type AITask } from "@/lib/ai-log";
 import { callLocal } from "@/lib/ai-local";
 import { callOpenAICompat } from "@/lib/ai-openai";
+import { IS_MOBILE_APP } from "@/lib/platform";
 import { aiProviderSetting, anthropicKeySetting, localModelPathSetting, openAISettings } from "@/lib/settings";
 
 /**
@@ -50,7 +51,7 @@ export type CallAIOptions = {
 export class AIError extends Error {
   constructor(
     message: string,
-    readonly kind: "refusal" | "max_tokens" | "parse" | "config",
+    readonly kind: "refusal" | "max_tokens" | "parse" | "config" | "invalid_key" | "rate_limit" | "no_credit" | "connection" | "api",
   ) {
     super(message);
     this.name = "AIError";
@@ -91,7 +92,7 @@ export async function callAITracked<S extends z.ZodType>(
       provider === "local"
         ? await callLocal({ system, history, prompt, schema, maxTokens: maxTokens ?? 2000 })
         : provider === "openai"
-          ? await callOpenAICompat({ system, history, prompt, schema, maxTokens: maxTokens ?? 4000 })
+          ? await callOpenAICompat({ system, history, prompt, schema, maxTokens: maxTokens ?? 4000, effort: options.effort })
           : await callClaude(prompt, schema, options);
     return { data, callId: await log({ output: data }) };
   } catch (err) {
@@ -111,8 +112,9 @@ function getClient() {
   if (!key && !process.env.ANTHROPIC_AUTH_TOKEN) {
     throw new AIError("Claude API anahtarı tanımlı değil. Ayarlar → Yapay zekâ bölümünden ekle.", "config");
   }
-  // Anahtar kurulum ekranından değiştirilirse istemci yenilenir.
-  if (!client || client.key !== key) client = { key, api: new Anthropic(key ? { apiKey: key } : {}) };
+  // Anahtar kurulum ekranından değiştirilirse istemci yenilenir. Android'de bu kod telefonun içinde çalışır:
+  // anahtar kullanıcının kendi cihazından çıkmaz, başka bir siteyle paylaşılmaz.
+  if (!client || client.key !== key) client = { key, api: new Anthropic({ ...(key ? { apiKey: key } : {}), dangerouslyAllowBrowser: IS_MOBILE_APP }) };
   return client.api;
 }
 

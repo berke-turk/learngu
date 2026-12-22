@@ -4,7 +4,7 @@ import type { Scenario } from "@/lib/scenarios";
  * Senaryoların hedef dile göre açılış cümleleri (İngilizcesi lib/scenarios.ts `opener`).
  * Rol tanımı (setting) İngilizce kalır; koç prompt'u yeri ve adları o dilin konuşulduğu bir yere
  * uyarlamasını söyler (lib/prompts/target.ts settingNote). Hitap rolün gerektirdiği gibidir:
- * yabancılara, görevlilere vous/вы; arkadaş ve iş arkadaşlarına tu/ты.
+ * yabancılara, görevlilere vous/вы/Sie; arkadaş ve iş arkadaşlarına tu/ты/du.
  */
 const OPENERS: Record<string, Record<string, string>> = {
   fr: {
@@ -133,6 +133,69 @@ const OPENERS: Record<string, Record<string, string>> = {
     food_cooking: "Я сегодня готовлю ужин, и у меня совсем нет идей. Какое твоё любимое блюдо?",
     debate:
       "Так, быстрый вопрос: как думаешь, работать из дома лучше, чем в офисе? У меня на этот счёт очень твёрдое мнение!",
+  },
+  de: {
+    job_interview: "Guten Tag, schön, dass Sie heute da sind! Können Sie sich am Anfang kurz vorstellen?",
+    daily_standup: "Guten Morgen zusammen! Fangen wir an. Woran hast du gestern gearbeitet, und was steht heute bei dir an?",
+    code_review:
+      "Hey, ich habe ein paar Kommentare zu deinem Pull Request geschrieben. Hast du kurz Zeit, sie zusammen durchzugehen?",
+    one_on_one: "Danke, dass du dir Zeit nimmst. Und, wie läuft es bei dir diese Woche?",
+    small_talk: "Hey! Holst du dir auch einen Kaffee? Wie war dein Wochenende?",
+    apartment_rental: "Guten Tag, Sabine Keller hier. Sie rufen wegen der Wohnung in der Lindenstraße an, richtig?",
+    doctor: "Guten Morgen, nehmen Sie bitte Platz. Was führt Sie heute zu mir?",
+    free_talk: "Hallo! Worüber möchtest du heute sprechen?",
+    introduce_yourself: "Hi! Ich bin Lucie. Freut mich! Wie heißt du?",
+    coffee_shop: "Hallo, herzlich willkommen! Was darf es heute sein?",
+    restaurant: "Guten Abend und herzlich willkommen! Ein Tisch für eine Person, oder erwarten Sie noch jemanden?",
+    supermarket: "Hallo! Finden Sie alles, oder kann ich Ihnen beim Suchen helfen?",
+    clothes_shopping: "Hallo! Sagen Sie gern Bescheid, wenn Sie Hilfe brauchen. Suchen Sie etwas Bestimmtes?",
+    asking_directions: "Oh, hallo! Sie sehen aus, als würden Sie etwas suchen. Kann ich Ihnen helfen?",
+    pharmacy: "Guten Tag, wie kann ich Ihnen helfen?",
+    hairdresser: "Hallo, kommen Sie rein und nehmen Sie Platz! Also, was machen wir heute?",
+    phone_appointment: "Guten Morgen, Zahnarztpraxis Sonnenschein, Grün am Apparat. Was kann ich für Sie tun?",
+    public_transport: "Guten Tag, wohin möchten Sie heute fahren?",
+    airport_checkin: "Guten Morgen! Ihren Reisepass, bitte. Wohin fliegen Sie heute?",
+    passport_control: "Guten Tag. Ihren Pass, bitte. Was ist der Grund für Ihren Aufenthalt?",
+    hotel_checkin: "Guten Abend, willkommen im Hotel am Ufer! Haben Sie bei uns reserviert?",
+    hotel_complaint: "Guten Tag, ich bin hier der diensthabende Manager. Es gibt ein Problem mit Ihrem Zimmer, habe ich gehört?",
+    taxi: "Guten Tag! Wohin darf ich Sie bringen?",
+    lost_luggage:
+      "Guten Tag, das mit Ihrem Koffer tut mir leid. Darf ich bitte Ihre Bordkarte und den Gepäckabschnitt sehen?",
+    car_rental: "Hallo! Haben Sie bei uns reserviert, oder möchten Sie heute ein Auto mieten?",
+    tourist_info: "Hallo und willkommen in unserer Stadt! Wie kann ich Ihnen helfen? Sind Sie zum ersten Mal hier?",
+    bank_account: "Guten Morgen, nehmen Sie bitte Platz. Sie möchten bei uns ein Konto eröffnen, richtig?",
+    city_registration: "Guten Morgen. Haben Sie einen Termin? Was kann ich heute für Sie tun?",
+    phone_contract: "Hallo! Suchen Sie einen neuen Tarif oder ein neues Handy?",
+    repair_request: "Hallo, Kramer hier. Ach, guten Tag! Ist mit der Wohnung alles in Ordnung?",
+    flatmate: "Hey! Hast du kurz Zeit? Ich dachte, wir könnten mal besprechen, wie wir die Sachen in der WG organisieren.",
+    gym_membership: "Hey, willkommen! Möchtest du dich bei uns im Fitnessstudio anmelden?",
+    police_report: "Guten Tag, wie kann ich Ihnen helfen? Bitte, nehmen Sie Platz.",
+    language_school: "Hallo, willkommen in unserer Schule! Interessieren Sie sich für einen unserer Kurse?",
+    tech_interview:
+      "Hallo, ich bin Raj. Heute möchte ich mit Ihnen zusammen ein kleines System entwerfen. Sind Sie bereit? Beginnen wir mit einem URL-Shortener. Wie würden Sie das angehen?",
+    hr_offer:
+      "Hallo! Gute Nachrichten: Das Team war begeistert von Ihnen, und wir möchten Ihnen ein Angebot machen. Haben Sie ein paar Minuten, um die Details zu besprechen?",
+    sprint_planning:
+      "Okay, planen wir den nächsten Sprint. Als Erstes kommt die neue Login-Seite. Was denkst du, wie lange brauchen wir dafür?",
+    client_demo:
+      "Guten Tag! Wir sind schon sehr gespannt auf das neue Dashboard. Wenn Sie so weit sind, zeigen Sie uns gern, was Sie vorbereitet haben.",
+    production_incident:
+      "Hey, wir haben einen Ausfall. Die Checkout-API wirft lauter 500er-Fehler. Kannst du mal in die Logs schauen? Was siehst du?",
+    onboarding_buddy:
+      "Hi, willkommen im Team! Ich bin Jenny und helfe dir diese Woche beim Einstieg. Wie fühlst du dich an deinem ersten Tag?",
+    performance_review: "Danke, dass du da bist. Fangen wir mit dir an: Worauf bist du dieses Jahr am meisten stolz?",
+    meetup_networking: "Hey! Das war ein toller Vortrag, oder? Ich bin übrigens Daniel. Was bringt dich hierher?",
+    asking_for_help: "Hey, du siehst aus, als kämst du gerade nicht weiter. Was ist los?",
+    weekend_plans: "Hey! Hast du am Wochenende schon was vor? Ich muss unbedingt mal wieder raus.",
+    birthday_party: "Hi! Ich glaube, wir kennen uns noch nicht. Ich bin Jakob. Woher kennst du Sarah?",
+    movies_series: "Okay, ich brauche eine neue Serie. Was schaust du gerade?",
+    football_match: "Hast du das gesehen? Das war doch ganz klar ein Elfmeter! Für wen bist du heute Abend?",
+    first_date: "Hi! Schön, dass wir uns endlich persönlich treffen. Hast du gut hergefunden?",
+    travel_stories: "Also, was war die schönste Reise deines Lebens? Ich will alles hören!",
+    hobbies_club: "Hallo! Und, was machst du gern in deiner Freizeit?",
+    food_cooking: "Ich koche heute Abend und brauche noch Ideen. Was ist dein Lieblingsgericht?",
+    debate:
+      "Okay, kurze Frage: Findest du es besser, von zu Hause zu arbeiten als im Büro? Ich habe da eine ganz klare Meinung!",
   },
 };
 

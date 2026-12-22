@@ -2,12 +2,14 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { useIntlLocale, useT } from "@/components/i18n-provider";
+import { useIntlLocale, useTargetName, useT } from "@/components/i18n-provider";
+import { SpeakButton } from "@/components/speak-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useSpeechSynthesis } from "@/hooks/use-speech-synthesis";
+import { useSwipeRate } from "@/hooks/use-swipe-rate";
 import { useStudyTimer } from "@/hooks/use-study-timer";
 import { api } from "@/lib/api-client";
 import type { QueueDTO } from "@/lib/card-types";
@@ -22,7 +24,11 @@ const RATINGS = [
   { value: 4, key: "4", className: "border-blue-300 hover:bg-blue-50 dark:hover:bg-blue-950" },
 ] as const;
 
-type Mode = "flip" | "typing";
+/** auto: yeni kelime kartla tanınır, öğrenilmiş kelime yazarak üretilir */
+const MODES = ["auto", "flip", "typing"] as const;
+type Mode = (typeof MODES)[number];
+/** Uzun ifadeler akıllı modda yazdırılmaz (telefonda yorucu) */
+const MAX_AUTO_TYPING = 24;
 
 /** Kart tamamlama döngüsü sayfa başına tek kopya çalışır (ekran yeniden bağlansa da). */
 let enrichRunning = false;
@@ -38,12 +44,12 @@ function subscribeMode(cb: () => void) {
   };
 }
 
-/** Çalışma biçimi tarayıcıda hatırlanır (sunucuda her zaman "flip"). */
+/** Çalışma biçimi tarayıcıda hatırlanır; seçilmediyse "auto". */
 function useMode(): [Mode, (m: Mode) => void] {
   const mode = useSyncExternalStore(
     subscribeMode,
-    () => (localStorage.getItem(MODE_KEY) === "typing" ? "typing" : "flip"),
-    () => "flip" as const,
+    () => MODES.find((m) => m === localStorage.getItem(MODE_KEY)) ?? "auto",
+    () => "auto" as const,
   );
   const set = useCallback((m: Mode) => {
     localStorage.setItem(MODE_KEY, m);
@@ -61,10 +67,13 @@ export function CardsClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const tts = useSpeechSynthesis("af_heart");
-  const [mode, setMode] = useMode();
+  const [chosenMode, setMode] = useMode();
   const [enrichLeft, setEnrichLeft] = useState(0);
   useStudyTimer("vocab");
   const card = queue?.card ?? null;
+  // Yanlış yapılan kart yeniden öğrenilirken önce tekrar tanınır (state 3), sonra yazılır
+  const mode: "flip" | "typing" =
+    chosenMode === "auto" ? (card?.state === 2 && [...card.front].length <= MAX_AUTO_TYPING ? "typing" : "flip") : chosenMode;
   const revealed = card !== null && revealedId === card.id;
   const reveal = useCallback(() => setRevealedId(card?.id ?? null), [card]);
 
@@ -137,6 +146,8 @@ export function CardsClient() {
     [card, busy],
   );
 
+  const swipe = useSwipeRate(revealed && mode === "flip" && !busy, (dir) => rate(dir === "left" ? 1 : 3));
+
   async function remove() {
     if (!card || !confirm(t.confirmDelete(card.front))) return;
     try {
@@ -165,7 +176,7 @@ export function CardsClient() {
   return (
     <main className="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-extrabold">{t.title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.title}</h1>
         {queue && (
           <div className="flex items-center gap-1 text-sm">
             <Badge variant="outline" className="border-red-300" title={t.learning}>
@@ -186,19 +197,19 @@ export function CardsClient() {
 
       <div className="flex items-center justify-between gap-2">
         <div role="radiogroup" aria-label={t.typing.modeLabel} className="bg-muted inline-flex rounded-lg p-1 text-sm">
-          {(["flip", "typing"] as const).map((v) => (
+          {MODES.map((v) => (
             <button
               key={v}
               type="button"
               role="radio"
-              aria-checked={mode === v}
+              aria-checked={chosenMode === v}
               onClick={() => setMode(v)}
               className={cn(
-                "rounded-md px-3 py-1 font-medium transition-colors",
-                mode === v ? "bg-background shadow-sm" : "text-muted-foreground hover:text-foreground",
+                "rounded-md border border-transparent px-3 py-1.5 font-medium transition-colors",
+                chosenMode === v ? "bg-card border-border border" : "text-muted-foreground hover:text-foreground",
               )}
             >
-              {v === "flip" ? `🃏 ${t.typing.modeFlip}` : `⌨️ ${t.typing.modeTyping}`}
+              {{ auto: t.typing.modeAuto, flip: t.typing.modeFlip, typing: t.typing.modeTyping }[v]}
             </button>
           ))}
         </div>
@@ -208,6 +219,7 @@ export function CardsClient() {
           </Link>
         )}
       </div>
+      <p className="text-muted-foreground -mt-2 text-sm">{t.typing.modeHint[chosenMode]}</p>
       {enrichLeft > 0 && (
         <p className="text-muted-foreground -mt-2 animate-pulse text-xs">{t.typing.enriching(enrichLeft)}</p>
       )}
@@ -234,13 +246,22 @@ export function CardsClient() {
           </CardContent>
         </Card>
       ) : card ? (
-        <Card>
+        <Card
+          {...swipe.handlers}
+          className="touch-pan-y"
+          style={{
+            transform: swipe.dx ? `translateX(${swipe.dx}px) rotate(${swipe.dx * 0.03}deg)` : undefined,
+            boxShadow: swipe.ratio
+              ? `inset 0 0 0 3px color-mix(in oklch, var(${swipe.ratio < 0 ? "--destructive" : "--success"}) ${Math.abs(swipe.ratio) * 100}%, transparent)`
+              : undefined,
+          }}
+        >
           <CardContent className="flex flex-col items-center gap-4 py-8 text-center">
             <div className="flex items-center gap-3">
               <span data-speak className="text-3xl font-semibold">
                 {card.front}
               </span>
-              <SpeakIcon text={card.front} tts={tts} t={t} />
+              <SpeakButton text={card.front} tts={tts} />
             </div>
             <Badge variant="secondary">{t.sources[card.source] ?? card.source}</Badge>
 
@@ -252,7 +273,7 @@ export function CardsClient() {
                   <div className="flex flex-col gap-1">
                     <p className="text-muted-foreground flex items-start gap-2 italic">
                       <span data-speak>{card.example}</span>
-                      <SpeakIcon text={card.example} tts={tts} t={t} />
+                      <SpeakButton text={card.example} tts={tts} />
                     </p>
                     {card.exampleTr && <p className="text-muted-foreground/80 text-sm">{card.exampleTr}</p>}
                   </div>
@@ -294,6 +315,7 @@ export function CardsClient() {
         <EmptyState queue={queue} />
       )}
 
+      <CoreWords onAdded={load} />
       <AddWord onAdded={load} />
     </main>
   );
@@ -327,10 +349,64 @@ function EmptyState({ queue }: { queue: QueueDTO }) {
           {next
             ? t.nextReview(next.toLocaleString(intl, { weekday: "long", hour: "2-digit", minute: "2-digit" }))
             : t.newWordsHere}
-          {queue.newToday >= queue.newLimit && t.limitReached}
+          {queue.newToday >= queue.newLimit && t.limitReached(queue.newLimit)}
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+/** Temel kelimeler: en sık kelimeleri onar onar ekler; boş desteyle başlanmasın. */
+function CoreWords({ onAdded }: { onAdded: () => void }) {
+  const m = useT();
+  const t = m.cards.core;
+  const lang = useTargetName();
+  const [deck, setDeck] = useState<{ total: number; added: number } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    api<{ total: number; added: number }>("/api/cards/core")
+      .then(setDeck)
+      .catch(() => undefined); // deste olmadan da kartlar çalışır
+  }, []);
+
+  async function add() {
+    setBusy(true);
+    setError(null);
+    try {
+      setDeck(await api<{ total: number; added: number }>("/api/cards/core", { method: "POST", body: JSON.stringify({ count: 10 }) }));
+      onAdded();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!deck || deck.total === 0) return null;
+  const done = deck.added >= deck.total;
+  return (
+    <section className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="font-semibold">{t.title}</h2>
+          <p className="text-muted-foreground text-sm">{done ? t.all : t.about(lang)}</p>
+        </div>
+        {!done && (
+          <Button onClick={add} disabled={busy} className="shrink-0">
+            {busy ? m.common.adding : t.add}
+          </Button>
+        )}
+      </div>
+      <div className="flex items-center gap-3">
+        <div className="bg-muted h-1.5 flex-1 overflow-hidden rounded-full">
+          <div className="h-full rounded-full" style={{ width: `${(deck.added / deck.total) * 100}%`, background: "var(--block-vocab)" }} />
+        </div>
+        <span className="text-muted-foreground text-xs tabular-nums">{t.progress(deck.added, deck.total)}</span>
+      </div>
+      {error && <p className="text-destructive text-sm">{error}</p>}
+    </section>
   );
 }
 
@@ -364,7 +440,7 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
   }
 
   return (
-    <form onSubmit={add} className="flex flex-col gap-2 rounded-lg border p-3">
+    <form onSubmit={add} className="bg-card border-border flex flex-col gap-2 rounded-2xl border p-4">
       <label htmlFor="new-word" className="text-sm font-medium">
         {t.addWord}
       </label>
@@ -383,28 +459,5 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
       {result && <p className="text-sm">{result}</p>}
       {error && <p className="text-destructive text-sm">{error}</p>}
     </form>
-  );
-}
-
-function SpeakIcon({
-  text,
-  tts,
-  t,
-}: {
-  text: string;
-  tts: ReturnType<typeof useSpeechSynthesis>;
-  t: { stopReading: string; readAloud: string };
-}) {
-  const active = tts.speakingText === text;
-  const loading = tts.loadingText === text;
-  return (
-    <button
-      type="button"
-      onClick={() => (active ? tts.stop() : tts.speak(text))}
-      className="text-muted-foreground hover:text-foreground shrink-0"
-      aria-label={active ? t.stopReading : t.readAloud}
-    >
-      {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
-    </button>
   );
 }

@@ -3,9 +3,10 @@ import { createEmptyCard, fsrs, generatorParameters, Rating, type Card as FsrsCa
 import { callAI } from "@/lib/ai";
 import type { Card } from "@/lib/generated/prisma/client";
 import { db } from "@/lib/db";
+import { newCardLimit } from "@/lib/plan";
 import { getProfile, getProfileId } from "@/lib/profile";
 import type { CardDTO, CardListItem, QueueDTO } from "@/lib/card-types";
-import { buildCardPrompt, buildEnrichPrompt, CardSchema, EnrichSchema } from "@/lib/prompts/card";
+import { buildCardPrompt, buildEnrichPrompt, CardSchema, EnrichSchema, type CardDraft } from "@/lib/prompts/card";
 import { targetPack } from "@/lib/prompts/target";
 import { looksTurkish } from "@/lib/prompts/lang";
 import { markBlockCompleted } from "@/lib/study";
@@ -14,8 +15,6 @@ import type { Messages } from "@/lib/i18n";
 import { getNativeLanguageForAI, getT } from "@/lib/i18n/server";
 import { isSingleEmoji, isSpellingSlip } from "@/lib/typing";
 
-/** Günde en fazla bu kadar yeni kart (PLAN.md "Öğrenme motoru" 4). */
-export const DAILY_NEW_LIMIT = 30;
 /** Başka kart kalmayınca, birkaç dakika sonra sırası gelecek öğrenme kartlarını öne al. */
 const LEARN_AHEAD_MS = 20 * 60 * 1000;
 
@@ -77,7 +76,10 @@ function toDTO(c: Card, now: Date, u: Messages["interval"]): CardDTO {
 /** Sıradaki kart ve sayaçlar. Öncelik: öğrenme → tekrar → yeni → (öne alınan) öğrenme. */
 export async function getQueue(now = new Date()): Promise<QueueDTO> {
   const today = startOfToday(now);
-  const profileId = await getProfileId();
+  const profile = await getProfile();
+  const profileId = profile.id;
+  // Günde en fazla bu kadar yeni kart: günlük hedefe göre (lib/plan.ts)
+  const newLimit = newCardLimit(profile.dailyGoalMinutes);
   const [learningDue, reviewDue, newToday, newAvailable, totalCards] = await Promise.all([
     db.card.findMany({
       where: { profileId, state: { in: [State.Learning, State.Relearning] }, due: { lte: now } },
@@ -89,7 +91,7 @@ export async function getQueue(now = new Date()): Promise<QueueDTO> {
     db.card.count({ where: { profileId } }),
   ]);
 
-  const newBudget = Math.max(0, DAILY_NEW_LIMIT - newToday);
+  const newBudget = Math.max(0, newLimit - newToday);
   const newCount = Math.min(newBudget, newAvailable);
 
   let next: Card | null = learningDue[0] ?? reviewDue[0] ?? null;
@@ -121,7 +123,7 @@ export async function getQueue(now = new Date()): Promise<QueueDTO> {
     card: next ? toDTO(next, now, (await getT()).interval) : null,
     counts: { learning: learningDue.length, review: reviewDue.length, new: newCount },
     newToday,
-    newLimit: DAILY_NEW_LIMIT,
+    newLimit,
     nextDueAt,
     totalCards,
   };
@@ -172,6 +174,13 @@ export async function reviewCard(id: number, rating: 1 | 2 | 3 | 4, now = new Da
   return queue;
 }
 
+/** Kelimenin sözlük biçimi, ana dildeki anlamı ve örneği (yapay zekâ). Kaydetmez. */
+export async function draftCard(word: string): Promise<CardDraft> {
+  const profile = await getProfile();
+  const { system, prompt } = buildCardPrompt(word, profile.cefrLevel, getLanguage(profile.nativeLanguage), targetPack(profile.targetLanguage));
+  return callAI(prompt, CardSchema, { model: "fast", maxTokens: 800, system, task: "cards.draft" });
+}
+
 /**
  * Kelime ekle. Anlam (back) verilmezse yapay zekâ ana dildeki anlamı, örnek cümleyi ve çevirisini,
  * emojiyi doldurur; verilirse (ör. okuma metnindeki anahtar kelime) model çağrılmaz, eksikler
@@ -186,8 +195,7 @@ export async function addCard(word: string, opts: { source?: string; back?: stri
   let exampleTr: string | null = null;
   const profile = await getProfile();
   if (!back) {
-    const { system, prompt } = buildCardPrompt(word, profile.cefrLevel, getLanguage(profile.nativeLanguage), targetPack(profile.targetLanguage));
-    const draft = await callAI(prompt, CardSchema, { model: "fast", maxTokens: 800, system, task: "cards.draft" });
+    const draft = await draftCard(word);
     front = draft.front.trim() || front;
     back = draft.back.trim();
     // Örnek dışarıdan geldiyse modelin çevirisi başka bir cümleye ait: sonra ayrıca çevrilir

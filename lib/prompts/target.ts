@@ -1,16 +1,17 @@
 import type { Script } from "@/lib/languages";
 import { mistakeTypesFor, type MistakeType } from "@/lib/mistake-types";
+import { DE } from "@/lib/prompts/targets/de";
 
 /**
  * Hedef dile (öğrenilen dil) özel prompt parçaları. Prompt üreticileri (lib/prompts/*) dilin adını,
  * hata türlerini, konuşma üslubunu ve örnek cevapları buradan alır. Örneklerdeki açıklamalar Türkçe
  * yazılıdır; ana dil Türkçe değilse lib/prompts/lang.ts examplesNote() bunu modele söyler.
  *
- * Yeni dil eklemek: bu dosyaya bir paket, lib/mistake-types.ts'e hata türleri, lib/target-languages.ts'te
+ * Yeni dil eklemek: lib/prompts/targets/<kod>.ts dosyasına bir paket (örnek: de.ts), lib/mistake-types.ts'e hata türleri, lib/target-languages.ts'te
  * `available: true`. Ayrıntılar: docs/yol-haritasi/10-profiller-ve-hedef-dil.md
  */
 export type TargetPack = {
-  code: "en" | "fr" | "ru";
+  code: "en" | "fr" | "ru" | "de";
   /** İngilizce adı: "English", "French" */
   name: string;
   /** Tarayıcı konuşma tanıma ve sesler için BCP 47 kodu */
@@ -435,7 +436,7 @@ Correct parts: в / Wrong form: Москва → Москве / Extra: (none) / 
   },
 };
 
-const PACKS: Record<string, TargetPack> = { en: EN, fr: FR, ru: RU };
+const PACKS: Record<string, TargetPack> = { en: EN, fr: FR, ru: RU, de: DE };
 
 export function targetPack(code: string | null | undefined): TargetPack {
   return PACKS[code ?? "en"] ?? EN;

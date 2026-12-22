@@ -45,7 +45,7 @@ export function useTargetInput(defaultTranslit = true) {
 }
 
 /**
- * Harf çubuğu: Fransızcada aksanlı harfler, Rusçada ekran klavyesi ve "Latin → Kiril" anahtarı.
+ * Harf çubuğu: Fransızcada aksanlı harfler, Almancada ä ö ü ß, Rusçada ekran klavyesi ve "Latin → Kiril" anahtarı.
  * İngilizcede hiçbir şey göstermez.
  */
 export function TargetKeys({
@@ -57,7 +57,7 @@ export function TargetKeys({
   inputRef: React.RefObject<Field | null>;
   input: ReturnType<typeof useTargetInput>;
   className?: string;
-  /** Rusçada yalnızca anahtar (tam klavye yerine) */
+  /** Rusçada klavye kapalı başlar; ek harf satırı her durumda görünür */
   compact?: boolean;
 }) {
   const t = useT().keys;
@@ -73,7 +73,7 @@ export function TargetKeys({
       // Odak yazma alanında kalsın
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => inputRef.current && insertText(inputRef.current, ch)}
-      className="bg-card ring-foreground/10 hover:bg-accent h-9 min-w-8 rounded-lg px-1.5 text-base font-semibold ring-1"
+      className="bg-card border-border hover:bg-accent h-10 min-w-9 rounded-lg border px-1.5 text-base font-semibold"
     >
       {ch}
     </button>
@@ -97,7 +97,8 @@ export function TargetKeys({
           </button>
         </div>
       )}
-      {open &&
+      {/* Kapatma düğmesi yalnızca tam klavyede (Rusça) var; tek satırlık ek harfler hep görünür */}
+      {(open || !input.hasTranslit) &&
         rows.map((row) => (
           <div key={row} className="flex flex-wrap justify-center gap-1">
             {[...row].map(key)}

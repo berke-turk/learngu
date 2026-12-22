@@ -1,3 +1,4 @@
+import { ArrowRight, Check, Flame, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
@@ -7,6 +8,7 @@ import { AlphabetHomeCard } from "@/app/alphabet/alphabet-home-card";
 import { BetaBadge } from "@/components/beta-badge";
 import { BlockIcon } from "@/components/block-icon";
 import { LangBadge } from "@/components/lang-badge";
+import { LevelLine } from "@/components/level-line";
 import { Logo } from "@/components/logo";
 import { Card, CardContent } from "@/components/ui/card";
 import { getProvider } from "@/lib/ai";
@@ -33,8 +35,8 @@ function languageName(code: string, locale: keyof typeof INTL_LOCALE) {
 
 export default function TodayPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
-      <Suspense fallback={<p className="text-muted-foreground">Yükleniyor…</p>}>
+    <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col gap-6 p-4 sm:p-6 lg:p-8">
+      <Suspense fallback={null}>
         <Today />
       </Suspense>
     </main>
@@ -50,7 +52,7 @@ async function Today() {
   // İlk açılış: yapay zekâ modeli yoksa önce kurulum ekranı
   if (needsSetup()) redirect("/setup");
   const t = await getToday();
-  // İlk açılışta seviye testi (PLAN.md "Ekranlar"): yapılmadıysa ya da atlanmadıysa oraya git.
+  // İlk açılışta seviye testi: yapılmadıysa ya da atlanmadıysa oraya git.
   if (!t.placementDone) redirect("/placement");
   const locale = await getLocale();
   const m = messagesFor(locale);
@@ -58,215 +60,264 @@ async function Today() {
   const targetName = languageName(target.code, locale) ?? target.native;
 
   const now = new Date(t.date);
-  const date = now.toLocaleDateString(INTL_LOCALE[locale], {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const pct = t.plannedMinutes ? Math.round((t.doneMinutes / t.plannedMinutes) * 100) : 0;
-  const hour = now.getHours();
-  const greeting = m.today.greeting(hour);
+  const date = now.toLocaleDateString(INTL_LOCALE[locale], { weekday: "long", day: "numeric", month: "long" });
+  const planned = t.blocks.filter((b) => b.planned);
+  const optional = t.blocks.filter((b) => !b.planned);
+  // Hatalar önce: dünün düzeltmesi, bugünkü çalışmadan önce hatırlanınca en çok işe yarar
+  const nextKey = t.dueMistakes > 0 ? "mistakes" : t.next?.key;
 
   return (
     <>
-      <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-4 px-4 pt-6 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="mb-3 flex items-center gap-2">
-              <Logo markClassName="size-7" />
-              <Link
-                href="/profiles"
-                title={m.profiles.switch}
-                className="bg-card/70 ring-foreground/10 hover:bg-accent inline-flex max-w-44 items-center gap-1.5 rounded-full py-0.5 pr-2.5 pl-1 text-sm font-semibold ring-1 transition-colors"
-              >
-                <span aria-hidden className="text-base leading-none">
-                  {profile.avatar}
-                </span>
-                <span className="truncate">{profile.name || m.profiles.unnamed}</span>
-                <LangBadge code={target.code} />
-                {target.beta && <BetaBadge />}
-              </Link>
+      <header className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+        <div>
+          <Logo className="mb-4 lg:hidden" markClassName="size-7" />
+          <p className="text-muted-foreground text-sm first-letter:uppercase">{date}</p>
+          <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{m.today.greeting(now.getHours())}</h1>
+        </div>
+        <Link
+          href="/profiles"
+          title={m.profiles.switch}
+          className="bg-card border-border hover:bg-accent inline-flex max-w-56 items-center gap-2 rounded-full border py-1 pr-3 pl-1.5 text-sm font-semibold transition-colors"
+        >
+          <span aria-hidden className="text-lg leading-none">
+            {profile.avatar}
+          </span>
+          <span className="truncate">{profile.name || m.profiles.unnamed}</span>
+          <LangBadge code={target.code} />
+          {target.beta && <BetaBadge />}
+        </Link>
+      </header>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <div className="flex flex-col gap-8">
+          {target.alphabetCourse && <AlphabetHomeCard profileId={profile.id} />}
+
+          <section aria-labelledby="route" className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+              <h2 id="route" className="text-lg font-bold">
+                {m.today.plan}
+              </h2>
+              <p className="text-muted-foreground text-sm tabular-nums">
+                {t.doneMinutes} / {m.common.minutes(t.plannedMinutes)}
+              </p>
             </div>
-            <p className="text-muted-foreground text-sm capitalize">{date}</p>
-            <h1 className="text-3xl font-extrabold">{greeting} 👋</h1>
-          </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span
-              title={m.today.longestStreak(t.streak.longest)}
-              className="bg-coral/15 text-foreground inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold"
-            >
-              🔥 {m.today.streakDays(t.streak.current)}
-            </span>
-            <Link
-              href="/progress"
-              className="bg-card ring-foreground/10 hover:bg-accent inline-flex items-center gap-1 rounded-full px-3 py-1 font-semibold ring-1 transition-colors"
-            >
-              {t.level}
-              {t.nextLevel && (
-                <span className="text-muted-foreground font-medium">
-                  → {t.nextLevel} {m.common.percent(t.levelProgress)}
-                </span>
+            <ol>
+              {t.dueMistakes > 0 && (
+                <Stop line="var(--foreground)" next icon={<RotateCcw aria-hidden className="size-5" />}>
+                  <StopCard
+                    href="/mistakes"
+                    title={m.today.mistakesTitle}
+                    detail={m.today.mistakesDue(t.dueMistakes)}
+                    cta={m.common.start.replace(/\s*→$/, "")}
+                    next
+                  />
+                </Stop>
               )}
-            </Link>
-          </div>
+              {planned.map((b) => (
+                <Stop
+                  key={b.key}
+                  line={b.color}
+                  next={nextKey === b.key}
+                  done={b.status === "done"}
+                  icon={<BlockIcon block={b.key} className="size-5" />}
+                >
+                  <BlockStop block={b} next={nextKey === b.key} m={m} />
+                </Stop>
+              ))}
+            </ol>
+            {!t.next && t.dueMistakes === 0 && <p className="text-success font-semibold">{m.today.allDone}</p>}
+          </section>
+
+          {optional.length > 0 && (
+            <section aria-labelledby="optional" className="flex flex-col gap-3">
+              <div>
+                <h2 id="optional" className="text-base font-bold">
+                  {m.today.optional}
+                </h2>
+                <p className="text-muted-foreground text-sm">{m.today.optionalHint}</p>
+              </div>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {optional.map((b) => (
+                  <li key={b.key}>
+                    <Link
+                      href={b.href}
+                      className="border-input hover:bg-card hover:border-foreground/40 flex h-full items-center gap-3 rounded-xl border border-dashed p-3 transition-colors"
+                    >
+                      <span style={{ color: b.color }}>
+                        <BlockIcon block={b.key} className="size-5" />
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{m.blocks[b.key as keyof Messages["blocks"]]}</span>
+                        <span className="text-muted-foreground line-clamp-2 text-xs">{b.detail}</span>
+                      </span>
+                      <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
+                        {b.status === "done" ? <Check aria-label={m.today.status.done} className="text-success size-4" /> : m.common.minutes(b.minutes)}
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
-        <Card>
-          <CardContent className="flex items-center gap-5">
-            <ProgressRing pct={pct} label={m.today.progressLabel} percent={m.common.percent} />
-            <div className="flex min-w-0 flex-1 flex-col gap-3">
-              <div>
-                <p className="text-lg font-bold">
-                  {t.doneMinutes}{" "}
-                  <span className="text-muted-foreground font-medium">/ {m.common.minutes(t.plannedMinutes)}</span>
-                </p>
-                <p className="text-muted-foreground text-sm">
-                  {t.remainingMinutes > 0
-                    ? m.today.minutesLeft(t.remainingMinutes, !t.streak.todayDone && t.streak.current > 0)
-                    : m.today.allDone}
-                </p>
+        <aside className="flex flex-col gap-4">
+          <Card>
+            <CardContent className="flex flex-col gap-4">
+              <Link href="/progress" className="group flex flex-col gap-3">
+                <span className="flex items-baseline justify-between gap-2">
+                  <span className="text-3xl font-bold tracking-tight">{t.level}</span>
+                  {t.nextLevel && (
+                    <span className="text-muted-foreground group-hover:text-foreground text-sm transition-colors">
+                      {t.nextLevel} · {m.common.percent(t.levelProgress)}
+                    </span>
+                  )}
+                </span>
+                <LevelLine
+                  level={t.level}
+                  progress={t.levelProgress}
+                  label={`${m.progress.yourLevel}: ${t.level}, ${m.common.percent(t.levelProgress)}`}
+                />
+              </Link>
+              <div className="border-border flex items-center justify-between gap-2 border-t pt-4">
+                <span className="flex shrink-0 items-center gap-2 font-semibold" title={m.today.longestStreak(t.streak.longest)}>
+                  <Flame
+                    aria-hidden
+                    className={cn("size-5", t.streak.current > 0 ? "text-coral" : "text-muted-foreground")}
+                    fill={t.streak.todayDone ? "currentColor" : "none"}
+                  />
+                  {m.today.streakDays(t.streak.current)}
+                </span>
+                <span className="text-muted-foreground text-right text-sm">
+                  {t.remainingMinutes > 0 ? m.today.minutesLeft(t.remainingMinutes, false) : ""}
+                </span>
               </div>
-              {t.next?.href ? (
-                <Link href={t.next.href} className={cn(buttonVariants({ size: "lg" }), "w-full sm:w-fit")}>
-                  <BlockIcon block={t.next.key} className="size-4" />{" "}
-                  {m.today.continueWith(m.blocks[t.next.key as keyof Messages["blocks"]])}
+              <p className="text-muted-foreground flex items-center justify-between gap-2 text-sm">
+                {m.today.goal(t.goal)}
+                <Link href={`/profiles?edit=${profile.id}`} className="text-primary font-semibold hover:underline">
+                  {m.today.changeGoal}
                 </Link>
-              ) : (
-                <p className="text-sm">{m.today.blocksDone}</p>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-      </section>
+              </p>
+            </CardContent>
+          </Card>
 
-      {target.beta && (
-        <p className="rounded-xl border border-amber-300/60 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-          <BetaBadge className="mr-1.5 align-middle" />
-          {m.profiles.betaNote(targetName)}{" "}
-          <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="font-semibold underline">
-            {m.profiles.betaReport}
-          </a>
-        </p>
-      )}
+          {target.beta && (
+            <p className="text-muted-foreground px-1 text-xs leading-relaxed">
+              <BetaBadge className="mr-1.5 align-middle" />
+              {m.profiles.betaNote(targetName)}{" "}
+              <a href={ISSUES_URL} target="_blank" rel="noreferrer" className="text-foreground font-semibold underline">
+                {m.profiles.betaReport}
+              </a>
+            </p>
+          )}
 
-      {target.alphabetCourse && <AlphabetHomeCard profileId={profile.id} />}
-
-      <h2 className="mt-2 text-lg font-bold">{m.today.program}</h2>
-      <ol className="grid gap-3 sm:grid-cols-2">
-        {t.blocks.map((b, i) => (
-          <li key={b.key}>
-            <BlockRow block={b} index={i + 1} isNext={t.next?.key === b.key} m={m} />
-          </li>
-        ))}
-      </ol>
-
-      <p className="text-muted-foreground text-center text-xs">
-        <Link href="/setup" className="underline">
-          {getProvider() === "local" ? m.today.aiLocal : getProvider() === "openai" ? m.today.aiApi : m.today.aiClaude}
-        </Link>{" "}
-        ·{" "}
-        <Link href="/placement" className="underline">
-          {m.today.placementTest}
-        </Link>
-      </p>
+          <p className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-1 px-1 text-xs">
+            <Link href="/setup" className="underline">
+              {getProvider() === "local" ? m.today.aiLocal : getProvider() === "openai" ? m.today.aiApi : m.today.aiClaude}
+            </Link>
+            <Link href="/placement" className="underline">
+              {m.today.placementTest}
+            </Link>
+          </p>
+        </aside>
+      </div>
     </>
   );
 }
 
-/** Bugünkü dakika hedefi için halka. */
-function ProgressRing({ pct, label, percent }: { pct: number; label: string; percent: (n: number) => string }) {
-  const r = 34;
-  const c = 2 * Math.PI * r;
-  const value = Math.min(100, Math.max(0, pct));
+/** Rotadaki bir durak: solda hattın rengi ve durak işareti, sağda içeriği. */
+function Stop({
+  line,
+  icon,
+  next,
+  done,
+  children,
+}: {
+  line: string;
+  icon: React.ReactNode;
+  next?: boolean;
+  done?: boolean;
+  children: React.ReactNode;
+}) {
   return (
-    <div
-      className="relative size-24 shrink-0"
-      role="progressbar"
-      aria-valuenow={value}
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-label={label}
-    >
-      <svg viewBox="0 0 80 80" className="size-full -rotate-90">
-        <circle cx="40" cy="40" r={r} fill="none" strokeWidth="8" className="stroke-muted" />
-        <circle
-          cx="40"
-          cy="40"
-          r={r}
-          fill="none"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - value / 100)}
-          className="stroke-primary transition-[stroke-dashoffset] duration-700"
-        />
-      </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-xl font-extrabold">{percent(value)}</span>
-    </div>
+    <li className="route-stop py-1.5" style={{ "--line": line } as React.CSSProperties}>
+      <span
+        aria-hidden
+        className={cn(
+          "absolute top-3 left-0 z-10 flex size-10 items-center justify-center rounded-full border-4",
+          done ? "text-card" : "bg-card",
+        )}
+        style={{ borderColor: "var(--line)", color: done ? undefined : "var(--line)", background: done ? "var(--line)" : undefined }}
+      >
+        {done ? <Check className="size-5" strokeWidth={3} /> : icon}
+      </span>
+      <div className={cn(next && "py-1.5")}>{children}</div>
+    </li>
   );
 }
 
-const STATUS_CLASS: Record<TodayBlock["status"], string> = {
-  done: "bg-success/15 text-success",
-  in_progress: "bg-coral/15 text-foreground",
-  todo: "bg-muted text-muted-foreground",
-  soon: "bg-muted text-muted-foreground",
-};
-
-function BlockRow({ block: b, index, isNext, m }: { block: TodayBlock; index: number; isNext: boolean; m: Messages }) {
-  const status = {
-    label: m.today.status[b.status],
-    className: STATUS_CLASS[b.status],
-  };
-  const pct = b.status === "done" ? 100 : Math.min(100, Math.round((b.minutesDone / b.minutes) * 100));
-  const content = (
-    <div
+function StopCard({
+  href,
+  title,
+  detail,
+  meta,
+  pct,
+  cta,
+  next,
+  color,
+}: {
+  href: string;
+  title: string;
+  detail: string;
+  meta?: string;
+  /** Başlanmış blokta ilerleme yüzdesi */
+  pct?: number;
+  cta: string;
+  next?: boolean;
+  color?: string;
+}) {
+  return (
+    <Link
+      href={href}
       className={cn(
-        "bg-card ring-foreground/[0.07] flex h-full items-center gap-3 rounded-2xl p-4 ring-1 transition-all",
-        b.href && "hover:-translate-y-0.5 hover:shadow-[0_12px_30px_-18px_oklch(0.3_0.1_285/0.4)]",
-        isNext && "ring-primary/60 ring-2",
-        b.status === "soon" && "opacity-55",
+        "group flex items-center gap-4 rounded-2xl border transition-colors",
+        next ? "bg-card border-foreground/80 border-2 p-4 sm:p-5" : "hover:bg-card hover:border-border border-transparent px-4 py-2.5",
       )}
     >
-      <span
-        className="flex size-12 shrink-0 items-center justify-center rounded-xl"
-        style={{
-          background: `color-mix(in oklch, ${b.color} 16%, transparent)`,
-          color: b.color,
-        }}
-        aria-hidden
-      >
-        <BlockIcon block={b.key} className="size-6" />
-      </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="truncate font-semibold">
-            <span className="text-muted-foreground mr-1 text-xs">{index}.</span>
-            {m.blocks[b.key as keyof Messages["blocks"]]}
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline justify-between gap-3">
+          <span className={cn("font-semibold", next ? "text-xl font-bold" : "text-base")}>{title}</span>
+          {meta && <span className="text-muted-foreground shrink-0 text-sm tabular-nums">{meta}</span>}
+        </span>
+        <span className={cn("text-muted-foreground block text-sm", !next && "truncate")}>{detail}</span>
+        {pct !== undefined && pct > 0 && pct < 100 && (
+          <span className="bg-muted mt-2 block h-1.5 overflow-hidden rounded-full">
+            <span className="block h-full rounded-full" style={{ width: `${pct}%`, background: color }} />
           </span>
-          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", status.className)}>
-            {status.label}
-          </span>
-        </div>
-        <div className="text-muted-foreground flex items-baseline justify-between gap-2 text-xs">
-          <span className="truncate">{b.detail}</span>
-          <span className="shrink-0 tabular-nums">
-            {b.minutesDone}/{m.common.minutes(b.minutes)}
-          </span>
-        </div>
-        {b.status !== "soon" && (
-          <div className="bg-muted h-1.5 overflow-hidden rounded-full">
-            <div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: b.color }} />
-          </div>
         )}
-      </div>
-    </div>
-  );
-  return b.href ? (
-    <Link href={b.href} className="block h-full rounded-2xl">
-      {content}
+        {next && (
+          <span className={cn(buttonVariants({ size: "lg" }), "group-hover:bg-primary/90 mt-4 w-full sm:w-auto")}>
+            {cta}
+            <ArrowRight aria-hidden />
+          </span>
+        )}
+      </span>
     </Link>
-  ) : (
-    content
+  );
+}
+
+function BlockStop({ block: b, next, m }: { block: TodayBlock; next: boolean; m: Messages }) {
+  const done = b.status === "done";
+  return (
+    <StopCard
+      href={b.href}
+      title={m.blocks[b.key as keyof Messages["blocks"]]}
+      detail={b.detail}
+      meta={done ? undefined : `${b.minutesDone > 0 ? `${b.minutesDone}/` : ""}${m.common.minutes(b.minutes)}`}
+      pct={done ? undefined : Math.min(100, Math.round((b.minutesDone / b.minutes) * 100))}
+      color={b.color}
+      cta={m.common.start.replace(/\s*→$/, "")}
+      next={next}
+    />
   );
 }

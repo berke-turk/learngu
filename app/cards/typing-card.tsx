@@ -255,10 +255,10 @@ export function TypingCard({
           <p className="text-muted-foreground text-xs">{t.letters(letters.filter((c) => c !== " ").length)}</p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="outline" size="sm" onClick={listenWord}>
-              🔊 {t.listen}
+              {t.listen}
             </Button>
             <Button variant="outline" size="sm" onClick={hint}>
-              💡 {t.hintLetter}
+              {t.hintLetter}
             </Button>
             <Button variant="ghost" size="sm" onClick={dontKnow}>
               {t.dontKnow}
@@ -283,7 +283,7 @@ export function TypingCard({
           )}
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="outline" size="sm" onClick={() => speak(word)}>
-              🔊 {m.readAloud}
+              {m.readAloud}
             </Button>
             {firstAttempt && !isSpellingSlip(word, firstAttempt) && (
               <Button variant="ghost" size="sm" onClick={acceptSynonym}>
@@ -466,10 +466,10 @@ function Sentence({
       {translation && <p className="text-muted-foreground text-sm">{translation}</p>}
       <div className="flex flex-wrap justify-center gap-2">
         <Button variant="outline" size="sm" onClick={() => tts.speak(example)}>
-          🔊 {t.listenAgain}
+          {t.listenAgain}
         </Button>
         <Button variant="outline" size="sm" onClick={() => tts.speak(example, undefined, SLOW)}>
-          🐢 {t.slow}
+          {t.slow}
         </Button>
         <Button variant="ghost" size="sm" onClick={onSkip}>
           {t.skipSentence}

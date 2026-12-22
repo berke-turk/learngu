@@ -6,6 +6,7 @@ import { BLOCKS, TEST_BLOCK, blockTitle as blockTitleOf } from "@/lib/blocks";
 import { getProgress } from "@/lib/dashboard";
 import { INTL_LOCALE, type Messages } from "@/lib/i18n";
 import { getLocale, getT, pageMetadata } from "@/lib/i18n/server";
+import { LevelLine } from "@/components/level-line";
 
 export async function generateMetadata() {
   return pageMetadata("progress");
@@ -16,7 +17,7 @@ const GOAL = "B2";
 
 export default function ProgressPage() {
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
+    <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col gap-4 p-4 sm:p-6 lg:p-8">
       <Suspense fallback={null}>
         <Progress />
       </Suspense>
@@ -32,7 +33,7 @@ async function Progress() {
 
   return (
     <>
-      <h1 className="text-3xl font-extrabold">{t.title}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.title}</h1>
       <LevelCard
         level={p.level}
         progress={p.levelProgress}
@@ -59,7 +60,12 @@ async function Progress() {
 
       <WeekChart week={p.week} m={m} />
 
-      <TopMistakes items={p.topMistakes} total={p.mistakeTotal} t={t} />
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        <Forecast forecast={p.forecast} level={p.level} t={t} />
+        <Tests tests={p.tests} intl={INTL_LOCALE[locale]} t={t} percent={m.common.percent} />
+      </div>
+
+      <TopMistakes items={p.topMistakes} total={p.mistakeTotal} mastered={p.masteredMistakes} t={t} />
 
       <p className="text-muted-foreground text-center text-xs">{t.footer(p.conversations, p.cards.learning, p.cards.new)}</p>
     </>
@@ -103,31 +109,8 @@ function LevelCard({
         </div>
 
         {/* Seviye yolu: A1 → C1, hedef B2 */}
-        <div className="flex flex-col gap-1">
-          <div className="flex gap-1" aria-label={t.toGoal(GOAL, toGoal)}>
-            {LEVELS.map((l, i) => {
-              const fill = i < idx ? 100 : i === idx ? progress : 0;
-              return (
-                <div key={l} className="flex flex-1 flex-col gap-1">
-                  <div className="bg-muted h-2 overflow-hidden rounded-full">
-                    <div className="bg-primary h-full rounded-full" style={{ width: `${fill}%` }} />
-                  </div>
-                  <span
-                    className={
-                      l === GOAL
-                        ? "text-xs font-semibold"
-                        : i === idx
-                          ? "text-xs font-medium"
-                          : "text-muted-foreground text-xs"
-                    }
-                  >
-                    {l}
-                    {l === GOAL && " 🎯"}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
+        <div className="flex flex-col gap-3">
+          <LevelLine level={level} progress={progress} label={t.toGoal(GOAL, toGoal)} />
           <p className="text-muted-foreground text-xs">
             {idx >= goalIdx ? t.goalReached : t.goalPath(toGoal)} {placementDate ? t.lastTest(placementDate) : ""}{" "}
             <Link href="/placement" className="underline">
@@ -147,6 +130,74 @@ function Stat({ label, value, sub }: { label: string; value: string; sub: string
         <span className="text-muted-foreground text-xs">{label}</span>
         <span className="text-xl font-semibold">{value}</span>
         <span className="text-muted-foreground text-xs">{sub}</span>
+      </CardContent>
+    </Card>
+  );
+}
+
+type ProgressData = Awaited<ReturnType<typeof getProgress>>;
+
+/** B2'ye tahmini varış, gerçek çalışma temposundan. */
+function Forecast({ forecast: f, level, t }: { forecast: ProgressData["forecast"]; level: string; t: Messages["progress"] }) {
+  if (LEVELS.indexOf(level) >= LEVELS.indexOf(GOAL)) return null;
+  const extra = 15;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.forecastTitle}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-1.5">
+        {f.days === null ? (
+          <p>{t.forecastNone(f.hoursLeft)}</p>
+        ) : (
+          <>
+            <p className="text-base font-semibold">{t.forecast(f.days, f.dailyMinutes)}</p>
+            <p>{t.forecastMore(extra, Math.ceil((f.hoursLeft * 60) / (f.dailyMinutes + extra)))}</p>
+          </>
+        )}
+        <p className="text-muted-foreground text-xs">{t.forecastNote}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Haftalık sınav puanları: tek seri, her çubuğun üstünde değeri. */
+function Tests({
+  tests,
+  intl,
+  t,
+  percent,
+}: {
+  tests: ProgressData["tests"];
+  intl: string;
+  t: Messages["progress"];
+  percent: (n: number) => string;
+}) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{t.testsTitle}</CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {tests.length === 0 ? (
+          <p className="text-muted-foreground">{t.testsNone}</p>
+        ) : (
+          <ol className="flex h-36 items-end gap-3">
+            {tests.map((x) => {
+              const day = new Date(`${x.date}T00:00`).toLocaleDateString(intl, { day: "numeric", month: "short" });
+              return (
+                <li key={x.id} title={`${day}: ${percent(x.score)} · ${x.levelAfter}`} className="flex h-full max-w-12 flex-1 flex-col justify-end gap-1 text-center">
+                  <span className="text-xs font-medium tabular-nums">{percent(x.score)}</span>
+                  <span className="rounded-t-[4px]" style={{ height: `${Math.max(3, x.score * 0.7)}%`, background: "var(--block-vocab)" }} />
+                  <span className="text-muted-foreground text-[0.6875rem] whitespace-nowrap">{day}</span>
+                </li>
+              );
+            })}
+          </ol>
+        )}
+        <Link href="/test" className="text-primary text-sm font-semibold hover:underline">
+          {t.toTest}
+        </Link>
       </CardContent>
     </Card>
   );
@@ -266,10 +317,13 @@ function WeekChart({ week, m }: { week: Day[]; m: Messages }) {
 function TopMistakes({
   items,
   total,
+  mastered,
   t,
 }: {
   items: { type: string; label: string; count: number }[];
   total: number;
+  /** "Hatalarını düzelt"te son basamağı da geçilen hatalar */
+  mastered: number;
   t: Messages["progress"];
 }) {
   const max = Math.max(1, ...items.map((i) => i.count));
@@ -285,7 +339,7 @@ function TopMistakes({
           <>
             {items.map((m) => (
               <div key={m.type} className="flex items-center gap-3 text-sm" title={t.mistakeCount(m.label, m.count)}>
-                <span className="w-40 shrink-0 truncate">{m.label}</span>
+                <span className="w-40 shrink-0 truncate sm:w-64">{m.label}</span>
                 <div className="flex-1">
                   <div
                     className="h-2 rounded-r-[4px]"
@@ -300,7 +354,7 @@ function TopMistakes({
               <Link href="/lesson" className="underline">
                 {t.dailyLesson}
               </Link>
-              {t.mistakesTotalAfter}
+              {t.mistakesTotalAfter} {t.mastered(mastered)}
             </p>
           </>
         )}

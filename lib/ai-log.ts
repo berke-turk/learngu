@@ -23,6 +23,10 @@ export type AITask =
   | "cards.draft"
   | "cards.enrich"
   | "selection.translate"
+  | "writing.correct"
+  | "writing.review"
+  | "live.reply"
+  | "live.review"
   | "other";
 
 export type LabelSource = "user" | "rule" | "verifier" | "teacher";

@@ -1,0 +1,28 @@
+{
+  "name": "learngu-mobile",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "license": "AGPL-3.0-or-later",
+  "description": "Learngu for Android: the same pages and API routes as the web app, running on the phone",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "sync": "vite build && cap sync android",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^8.0.0",
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^8.7.1",
+    "@capacitor/app": "^8.0.0",
+    "@capacitor/core": "^8.7.1",
+    "@fontsource-variable/onest": "^5.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.7.1",
+    "@tailwindcss/vite": "4.3.3",
+    "@vitejs/plugin-react": "^6.3.1",
+    "vite": "^8.4.4"
+  }
+}

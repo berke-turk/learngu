@@ -11,6 +11,7 @@ export type Script = "cyrillic" | "arabic" | "devanagari" | "cjk" | "kana" | "ha
 
 export const LANGUAGES = [
   { code: "tr", name: "Turkish", native: "Türkçe", scripts: [] },
+  { code: "en", name: "English", native: "English", scripts: [] },
   { code: "es", name: "Spanish", native: "Español", scripts: [] },
   { code: "pt", name: "Portuguese (Brazil)", native: "Português", scripts: [] },
   { code: "fr", name: "French", native: "Français", scripts: [] },

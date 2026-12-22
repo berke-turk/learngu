@@ -9,15 +9,11 @@ export async function GET() {
   await connection();
   try {
     const conversations = await db.conversation.findMany({
-      where: { profileId: await getProfileId() },
+      where: { profileId: await getProfileId(), kind: "chat", messages: { contains: '"role":"user"' } },
       orderBy: { updatedAt: "desc" },
-      take: 50,
+      take: 20,
     });
-    const started = conversations
-      .map(toDTO)
-      .filter((c) => c.messages.some((m) => m.role === "user"))
-      .slice(0, 20);
-    return Response.json(started);
+    return Response.json(conversations.map(toDTO));
   } catch (err) {
     return errorResponse(err);
   }

@@ -1,9 +1,12 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { SpeakButton } from "@/components/speak-button";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
+import { HistoryList } from "@/components/history-list";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -54,12 +57,40 @@ export function LessonClient() {
     }
   }
 
+  async function open(id: number) {
+    setError(null);
+    try {
+      setLesson(await api<LessonDTO>(`/api/lesson/${id}`));
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function remove(id: number) {
+    setError(null);
+    try {
+      await api(`/api/lesson/${id}`, { method: "DELETE" });
+      if (lesson?.id === id) setLesson(null);
+      setState((s) => s && { ...s, completed: s.completed.filter((x) => x.id !== id) });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  // Yeni biten kayıt listede görünsün
+  function choose() {
+    setChoosing(true);
+    api<LessonStateDTO>("/api/lesson").then(setState).catch(() => undefined);
+  }
+
   const showChooser = state && (!lesson || choosing);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-3xl font-extrabold">{m.lesson.title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{m.lesson.title}</h1>
         {lesson && !choosing && <Progress lesson={lesson} />}
       </div>
 
@@ -73,6 +104,7 @@ export function LessonClient() {
 
       {lesson && !choosing && (
         <LessonView
+          key={lesson.id}
           lesson={lesson}
           tts={tts}
           // Aynı anda gönderilen cevapların yanıtları birbirini silmesin
@@ -80,17 +112,25 @@ export function LessonClient() {
             setLesson((prev) => (prev?.id === l.id ? { ...l, answers: { ...prev.answers, ...l.answers } } : l))
           }
           onError={setError}
-          onAnother={() => setChoosing(true)}
+          onAnother={choose}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={lesson ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={lesson ? () => setChoosing(false) : undefined}
+          />
+          <HistoryList
+            title={m.lesson.completed}
+            items={state.completed.map((x) => ({ id: x.id, date: x.date, title: x.titleTr, detail: `${x.topicLabel} · ${x.score}/${x.total}` }))}
+            onOpen={open}
+            onDelete={remove}
+          />
+        </>
       )}
     </main>
   );
@@ -159,6 +199,7 @@ function TopicChooser({
         </label>
         <div className="flex gap-2">
           <Button className="flex-1" onClick={() => onCreate(topic)} disabled={creating}>
+            {creating && <LoaderCircle aria-hidden className="animate-spin" />}
             {creating ? t.preparing : t.prepare}
           </Button>
           {onCancel && (
@@ -187,6 +228,8 @@ function LessonView({
   onAnother: () => void;
 }) {
   const t = useT().lesson;
+  // Alıştırmaya başlanmış derste anlatım kapalı açılır; istenince geri gelir (korayaclan, PR #7)
+  const [topicOpen, setTopicOpen] = useState(Object.keys(lesson.answers).length === 0);
   return (
     <>
       <Card>
@@ -195,8 +238,16 @@ function LessonView({
             {lesson.topicLabel}
           </Badge>
           <CardTitle className="text-xl">{lesson.titleTr}</CardTitle>
+          <button
+            type="button"
+            aria-expanded={topicOpen}
+            onClick={() => setTopicOpen((o) => !o)}
+            className="text-primary w-fit text-sm font-semibold hover:underline"
+          >
+            {topicOpen ? t.hideTopic : t.showTopic}
+          </button>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
+        <CardContent className={cn("flex-col gap-4", topicOpen ? "flex" : "hidden")}>
           <Explanation text={lesson.explanationTr} />
           <div className="flex flex-col gap-2">
             <h2 className="font-medium">{t.examples}</h2>
@@ -205,7 +256,7 @@ function LessonView({
                 <li key={i} className="bg-muted/50 rounded-md px-3 py-2">
                   <div className="flex items-start justify-between gap-2">
                     <span data-speak>{ex.en}</span>
-                    <SpeakIcon text={ex.en} tts={tts} />
+                    <SpeakButton text={ex.en} tts={tts} />
                   </div>
                   <div className="text-muted-foreground text-sm">{ex.tr}</div>
                 </li>
@@ -407,6 +458,14 @@ function ExerciseCard({
               </Button>
             </div>
             <TargetKeys inputRef={valueRef} input={keys} compact />
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => submit("")}
+              className="text-muted-foreground hover:text-foreground self-start text-sm underline"
+            >
+              {t.dontKnow}
+            </button>
           </form>
         )}
 
@@ -451,7 +510,9 @@ function ResultCard({ lesson, onAnother }: { lesson: LessonDTO; onAnother: () =>
   const total = lesson.exercises.length;
   const score = lesson.score ?? 0;
   const wrong = total - score;
-  const message = score >= 9 ? t.great : score >= 7 ? t.good : t.more;
+  // Kalite kontrolünde soru çıkarılmış olabilir: sabit sayı değil oran
+  const ratio = total ? score / total : 0;
+  const message = ratio >= 0.9 ? t.great : ratio >= 0.7 ? t.good : t.more;
   return (
     <Card className="border-primary/40">
       <CardContent className="flex flex-col gap-3 text-center">
@@ -473,21 +534,5 @@ function ResultCard({ lesson, onAnother }: { lesson: LessonDTO; onAnother: () =>
         </div>
       </CardContent>
     </Card>
-  );
-}
-
-function SpeakIcon({ text, tts }: { text: string; tts: Tts }) {
-  const t = useT().cards;
-  const active = tts.speakingText === text;
-  const loading = tts.loadingText === text;
-  return (
-    <button
-      type="button"
-      onClick={() => (active ? tts.stop() : tts.speak(text))}
-      className="text-muted-foreground hover:text-foreground shrink-0"
-      aria-label={active ? t.stopReading : t.readAloud}
-    >
-      {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
-    </button>
   );
 }

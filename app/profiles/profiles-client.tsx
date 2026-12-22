@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LANGUAGES } from "@/lib/languages";
+import { DEFAULT_GOAL, GOALS } from "@/lib/plan";
 import { AVATARS, type ProfileDTO } from "@/lib/profile-types";
 import { getTargetLanguage, TARGET_LANGUAGES } from "@/lib/target-languages";
 import { cn } from "@/lib/utils";
@@ -20,6 +21,7 @@ type Form = {
   avatar: string;
   nativeLanguage: string;
   targetLanguage: string;
+  dailyGoalMinutes: number;
 };
 
 /** Dil adı arayüz dilinde ("Fransızca" / "French"); tarayıcı desteklemiyorsa kayıttaki ad. */
@@ -67,6 +69,9 @@ export function ProfilesClient({
     return startNew ? blankForm() : null;
   });
   const firstRun = profiles.length === 0;
+  // İçinde çalışma olan profilin dili değişmez (sunucu da reddeder)
+  const edited = form?.id ? profiles.find((p) => p.id === form.id) : null;
+  const targetLocked = Boolean(edited && (edited.counts.cards || edited.counts.lessons || edited.counts.conversations));
 
   function toForm(p: ProfileDTO): Form {
     return {
@@ -75,6 +80,7 @@ export function ProfilesClient({
       avatar: p.avatar,
       nativeLanguage: p.nativeLanguage ?? guessNative(),
       targetLanguage: p.targetLanguage,
+      dailyGoalMinutes: p.dailyGoalMinutes,
     };
   }
   function blankForm(): Form {
@@ -83,7 +89,9 @@ export function ProfilesClient({
       name: "",
       avatar: AVATARS[0],
       nativeLanguage: guessNative(),
-      targetLanguage: "en",
+      // Ana dili İngilizce olan İngilizce öğrenemez: seçimi boş bırakma
+      targetLanguage: guessNative() === "en" ? "de" : "en",
+      dailyGoalMinutes: DEFAULT_GOAL,
     };
   }
 
@@ -129,6 +137,7 @@ export function ProfilesClient({
         avatar: form.avatar,
         nativeLanguage: form.nativeLanguage,
         targetLanguage: form.targetLanguage,
+        dailyGoalMinutes: form.dailyGoalMinutes,
       };
       if (form.id) {
         await call(`/api/profiles/${form.id}`, "PATCH", body);
@@ -172,9 +181,9 @@ export function ProfilesClient({
 
   return (
     <>
-      <section className="brand-glow -mx-4 -mt-4 flex flex-col gap-3 px-4 pt-8 pb-2 sm:-mx-6 sm:-mt-6 sm:rounded-b-3xl sm:px-6">
+      <section className="flex flex-col gap-3 pt-6 pb-2">
         <Logo markClassName="size-8" />
-        <h1 className="text-3xl font-extrabold">{firstRun ? t.welcomeTitle : t.whoTitle}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{firstRun ? t.welcomeTitle : t.whoTitle}</h1>
         <p className="text-muted-foreground">{firstRun ? t.welcomeHelp : t.whoHelp}</p>
       </section>
 
@@ -287,7 +296,7 @@ export function ProfilesClient({
 
               <div className="flex flex-col gap-2">
                 <label htmlFor="profile-native" className="font-semibold">
-                  🌍 {t.native}
+                  {t.native}
                 </label>
                 <select
                   id="profile-native"
@@ -305,11 +314,11 @@ export function ProfilesClient({
               </div>
 
               <fieldset className="flex flex-col gap-2">
-                <legend className="mb-2 font-semibold">🎯 {t.target}</legend>
+                <legend className="mb-2 font-semibold">{t.target}</legend>
                 <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                   {TARGET_LANGUAGES.map((l) => {
                     const same = l.code === form.nativeLanguage;
-                    const disabled = !l.available || same;
+                    const disabled = !l.available || same || (targetLocked && l.code !== edited?.targetLanguage);
                     const selected = form.targetLanguage === l.code;
                     return (
                       <button
@@ -335,9 +344,32 @@ export function ProfilesClient({
                     );
                   })}
                 </div>
+                {targetLocked && <p className="text-muted-foreground text-xs">{t.targetLocked}</p>}
                 {getTargetLanguage(form.targetLanguage).beta && (
                   <p className="text-muted-foreground text-xs">{t.betaPicker}</p>
                 )}
+              </fieldset>
+
+              <fieldset className="flex flex-col gap-2">
+                <legend className="mb-2 font-semibold">{t.goal}</legend>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  {GOALS.map((g) => (
+                    <button
+                      key={g}
+                      type="button"
+                      aria-pressed={form.dailyGoalMinutes === g}
+                      onClick={() => setForm({ ...form, dailyGoalMinutes: g })}
+                      className={cn(
+                        "ring-foreground/10 hover:bg-accent flex flex-col rounded-xl px-3 py-2 text-left ring-1 transition",
+                        form.dailyGoalMinutes === g && "bg-primary/10 ring-primary ring-2",
+                      )}
+                    >
+                      <span className="font-semibold">{messages.common.minutes(g)}</span>
+                      <span className="text-muted-foreground text-xs">{t.goals[g]}</span>
+                    </button>
+                  ))}
+                </div>
+                <p className="text-muted-foreground text-xs">{t.goalHelp}</p>
               </fieldset>
 
               <div className="flex flex-wrap items-center gap-2">

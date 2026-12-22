@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useFillLang, useTargetLanguage, useT } from "@/components/i18n-provider";
+import { WhisperRecognition, whisperReady } from "@/lib/live-engines/whisper-recognition";
+import { IS_MOBILE_APP } from "@/lib/platform";
 
 // Web Speech API tipleri TypeScript'in DOM kütüphanesinde yok; kullandığımız kadarını tanımla.
 type RecognitionResult = { isFinal: boolean; 0: { transcript: string } };
@@ -25,8 +27,7 @@ type RecognitionCtor = new () => Recognition;
 
 function getCtor(): RecognitionCtor | undefined {
   if (typeof window === "undefined") return undefined;
-  // Masaüstü uygulamasında (Electron) tarayıcının konuşma tanıması çalışmaz (Google sunucusu gerekir):
-  // desteklenmiyor say, ekranlar yazarak cevaplamaya düşsün. Yerel Whisper: docs/yol-haritasi/06-telaffuz.md
+  // Masaüstü uygulamasında (Electron) tarayıcının konuşma tanıması çalışmaz (Google sunucusu gerekir): yalnızca Whisper
   if (navigator.userAgent.includes("Electron")) return undefined;
   const w = window as unknown as {
     SpeechRecognition?: RecognitionCtor;
@@ -35,10 +36,14 @@ function getCtor(): RecognitionCtor | undefined {
   return w.SpeechRecognition ?? w.webkitSpeechRecognition;
 }
 
+/** Mikrofon varsa Whisper indirilebilir; tarayıcının kendi tanıması şart değil. */
+const canListen = () => Boolean(getCtor()) || (!IS_MOBILE_APP && Boolean(navigator.mediaDevices?.getUserMedia));
+
 const noopSubscribe = () => () => {};
 
 /**
- * Tarayıcının konuşma tanıması (öğrenilen dilde: en-US, fr-FR ...). Konuşulanlar `onText` ile canlı olarak bildirilir:
+ * Konuşma tanıma (öğrenilen dilde: en-US, fr-FR ...). Whisper inmişse bilgisayarda çalışır ve ses dışarı çıkmaz;
+ * inmemişse tarayıcının kendi tanıması, telefonda telefonunki. Konuşulanlar `onText` ile canlı olarak bildirilir:
  * `final` kesinleşmiş metin, `interim` henüz kesinleşmemiş kısım.
  */
 export function useSpeechRecognition(onText: (final: string, interim: string) => void) {
@@ -55,7 +60,7 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
   });
   const supported = useSyncExternalStore(
     noopSubscribe,
-    () => Boolean(getCtor()),
+    canListen,
     () => false,
   );
   const [listening, setListening] = useState(false);
@@ -68,13 +73,29 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
     onTextRef.current = onText;
   });
 
-  useEffect(() => () => recRef.current?.abort(), []);
+  /** Motor seçilirken (kısa bir istek) durdurulursa başlatma */
+  const attemptRef = useRef(0);
+  useEffect(
+    () => () => {
+      attemptRef.current++;
+      recRef.current?.abort();
+    },
+    [],
+  );
 
-  const start = useCallback(() => {
-    const Ctor = getCtor();
-    if (!Ctor || recRef.current) return;
+  const start = useCallback(async () => {
+    if (recRef.current) return;
+    const attempt = ++attemptRef.current;
     setError(null);
     finalRef.current = "";
+    setListening(true);
+    const Ctor = !IS_MOBILE_APP && (await whisperReady()) ? (WhisperRecognition as unknown as RecognitionCtor) : getCtor();
+    if (attempt !== attemptRef.current || recRef.current) return;
+    if (!Ctor) {
+      setListening(false);
+      setError(messagesRef.current.errors["whisper-missing"]);
+      return;
+    }
 
     const rec = new Ctor();
     rec.lang = lang;
@@ -102,10 +123,13 @@ export function useSpeechRecognition(onText: (final: string, interim: string) =>
 
     recRef.current = rec;
     rec.start();
-    setListening(true);
   }, [lang]);
 
-  const stop = useCallback(() => recRef.current?.stop(), []);
+  const stop = useCallback(() => {
+    if (recRef.current) return recRef.current.stop();
+    attemptRef.current++;
+    setListening(false);
+  }, []);
 
   return { supported, listening, error, start, stop };
 }

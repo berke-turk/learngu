@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useTargetLanguage } from "@/components/i18n-provider";
+import { usesDeviceVoice } from "@/lib/platform";
+import { pickDeviceVoice, useDeviceVoiceAvailable } from "@/hooks/use-speech-synthesis";
 
 /** use-speech-synthesis ile aynı olay: bir ses başlayınca diğerleri susar. */
 const STOP_OTHERS = "tts:stop-others";
@@ -29,10 +32,14 @@ function chunksOf(paragraphs: string[]): Chunk[] {
 }
 
 /**
- * Metni yapay zekâ sesiyle paragraf paragraf okur (Kokoro, /api/tts).
- * Bir sonraki parçanın sesi önceden hazırlanır; böylece paragraflar arasında bekleme olmaz.
+ * Metni paragraf paragraf okur. İngilizce: yapay zekâ sesi (Kokoro, /api/tts); bir sonraki parçanın
+ * sesi önceden hazırlanır, böylece paragraflar arasında bekleme olmaz. Diğer diller: cihazın o dildeki
+ * sesi (Kokoro onları İngilizce telaffuzla okur); duraklatınca o parçanın başından devam edilir.
  */
 export function usePassagePlayer(paragraphs: string[], voice: string) {
+  const { code, bcp47 } = useTargetLanguage();
+  const device = usesDeviceVoice(code);
+  const deviceVoice = useDeviceVoiceAvailable(bcp47);
   const chunks = useMemo(() => chunksOf(paragraphs), [paragraphs]);
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -72,9 +79,28 @@ export function usePassagePlayer(paragraphs: string[], voice: string) {
   const pause = useCallback(() => {
     runRef.current++;
     audioRef.current?.pause();
+    if (device) window.speechSynthesis?.cancel();
     setPlaying(false);
     setLoading(false);
-  }, []);
+  }, [device]);
+
+  /** Cihaz sesiyle bir parça oku; bitince çözülür. */
+  const speakOnDevice = useCallback(
+    (text: string) =>
+      new Promise<void>((resolve, reject) => {
+        const synth = window.speechSynthesis;
+        if (!synth) return reject(new Error("Cihazda konuşma sesi yok"));
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = bcp47;
+        const v = pickDeviceVoice(bcp47);
+        if (v) u.voice = v;
+        u.rate = rate;
+        u.onend = () => resolve();
+        u.onerror = (e) => (e.error === "canceled" || e.error === "interrupted" ? resolve() : reject(new Error(e.error)));
+        synth.speak(u);
+      }),
+    [bcp47, rate],
+  );
 
   /** from: parça sırası (varsayılan: kaldığı yer). */
   const play = useCallback(
@@ -93,6 +119,12 @@ export function usePassagePlayer(paragraphs: string[], voice: string) {
         for (; i < chunks.length; i++) {
           if (run !== runRef.current) return;
           setPosition(i);
+          if (device) {
+            window.speechSynthesis?.cancel();
+            await speakOnDevice(chunks[i].text);
+            window.dispatchEvent(new Event("study:active"));
+            continue;
+          }
           let audio: HTMLAudioElement;
           if (resume && i === Number(paused!.dataset.chunk)) {
             audio = paused!;
@@ -127,7 +159,7 @@ export function usePassagePlayer(paragraphs: string[], voice: string) {
         if ((err as Error).name !== "NotAllowedError") console.warn("Metin okunamadı:", err);
       }
     },
-    [chunks, position, urlFor],
+    [chunks, position, urlFor, device, speakOnDevice],
   );
 
   const restart = useCallback(() => {
@@ -171,12 +203,15 @@ export function usePassagePlayer(paragraphs: string[], voice: string) {
     return () => {
       runs.current++;
       audio.current?.pause();
+      window.speechSynthesis?.cancel();
       for (const p of store.values()) p.then((url) => URL.revokeObjectURL(url)).catch(() => {});
       store.clear();
     };
   }, []);
 
   return {
+    /** Bu dil için cihazda ses yok: dinleme bölümü yapılamaz, metin okunarak çalışılır */
+    voiceMissing: device && !deviceVoice,
     play,
     pause,
     restart,

@@ -1,0 +1,24 @@
+@import "../../app/globals.css";
+@import "@fontsource-variable/onest";
+@source "../../app";
+@source "../../components";
+
+:root {
+  --font-sans: "Onest Variable", sans-serif;
+}
+html,
+body,
+#root {
+  min-height: 100%;
+}
+body {
+  /* Android durum çubuğunun altından başla (Capacitor eski WebView'larda --safe-area-inset-* verir) */
+  padding-top: max(env(safe-area-inset-top), var(--safe-area-inset-top, 0px));
+  padding-bottom: var(--nav-bottom);
+  padding-left: var(--nav-side);
+  -webkit-tap-highlight-color: transparent;
+}
+#root {
+  display: flex;
+  flex-direction: column;
+}

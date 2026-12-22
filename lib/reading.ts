@@ -4,6 +4,8 @@ import { addLabel, removeLabel } from "@/lib/ai-log";
 import { addCard } from "@/lib/cards";
 import { dayKey } from "@/lib/dates";
 import { db } from "@/lib/db";
+import { getLearningWords } from "@/lib/learning";
+import { recordDailyResult } from "@/lib/level-progress";
 import { getProfile, getProfileId } from "@/lib/profile";
 import { normalize, scriptCheck } from "@/lib/lesson-quality";
 import {
@@ -106,11 +108,23 @@ async function suggestTopic() {
 
 export async function getReadingState(): Promise<ReadingStateDTO> {
   const t = await getT();
-  const reading = await db.reading.findFirst({
-    where: { profileId: await getProfileId(), date: dayKey() },
-    orderBy: { id: "desc" },
-  });
+  const profileId = await getProfileId();
+  const [reading, done] = await Promise.all([
+    db.reading.findFirst({ where: { profileId, date: dayKey() }, orderBy: { id: "desc" } }),
+    db.reading.findMany({ where: { profileId, score: { not: null } }, orderBy: { id: "desc" }, take: 20 }),
+  ]);
   return {
+    completed: done.map((r) => {
+      const { draft } = parse(r);
+      return {
+        id: r.id,
+        date: r.date,
+        topicLabel: readingTopicLabel(r.topic, t),
+        titleEn: draft.titleEn,
+        score: r.score ?? 0,
+        total: draft.questions.length,
+      };
+    }),
     reading: reading ? await toDTO(reading) : null,
     topics: READING_TOPICS.map(({ key }) => ({ key, label: t.readingTopics[key] ?? key })),
     suggestedTopic: await suggestTopic(),
@@ -130,8 +144,9 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-const TF = /^(true|false|yes|no|vrai|faux|oui|non|верно|неверно|да|нет)$/i;
-const YES = /^(true|yes|vrai|oui|верно|да)$/i;
+// Model şıkları bazen İngilizce ya da başka bir dilde yazıyor: açık olan bütün hedef diller tanınır
+const TF = /^(true|false|yes|no|vrai|faux|oui|non|верно|неверно|да|нет|richtig|falsch|ja|nein|wahr)$/i;
+const YES = /^(true|yes|vrai|oui|верно|да|richtig|ja|wahr)$/i;
 const isTrueFalse = (q: ReadingQuestion) => q.options.length === 2 && q.options.every((o) => TF.test(o.trim()));
 
 /** Kodla düzeltilebilenler: boş/yinelenen şıklar, cevap şıklarda yok, şık sırası (model cevabı hep başa koyuyor). */
@@ -153,7 +168,7 @@ function sanitizeQuestion(q: ReadingQuestion, t: TargetPack): { q: ReadingQuesti
   }
   if (isTrueFalse(fixed)) {
     // "Is the feature ready?" gibi soru cümlesinde Doğru/Yanlış yerine Evet/Hayır (hedef dilde)
-    const asks = fixed.question.endsWith("?") && !/^(true or false|vrai ou faux|верно или нет)/i.test(fixed.question);
+    const asks = fixed.question.endsWith("?") && !/^(true or false|vrai ou faux|верно или нет|richtig oder falsch)/i.test(fixed.question);
     const yes = YES.test(fixed.answer.trim());
     const [a, b] = asks ? t.reading.yesNo : t.reading.trueFalse;
     return { q: { ...fixed, options: [a, b], answer: yes ? a : b }, issue };
@@ -330,8 +345,9 @@ async function ensureReadingQuality(raw: ReadingDraft, level: string, lang: stri
 export async function createReading(topic?: string) {
   const key = READING_TOPICS.some((t) => t.key === topic) ? topic : await suggestTopic();
   const chosen = READING_TOPICS.find((t) => t.key === key)!;
-  const [profile, recentReadings] = await Promise.all([
+  const [profile, learningWords, recentReadings] = await Promise.all([
     getProfile(),
+    getLearningWords(8),
     db.reading.findMany({ where: { profileId: await getProfileId() }, orderBy: { id: "desc" }, take: 10, select: { content: true } }),
   ]);
   const avoidTitles = recentReadings.map((r) => (JSON.parse(r.content) as StoredReading).draft.titleEn);
@@ -341,6 +357,7 @@ export async function createReading(topic?: string) {
     level: profile.cefrLevel,
     topicHint: chosen.hint,
     avoidTitles,
+    learningWords,
     lang: getLanguage(profile.nativeLanguage),
     target: t,
   });
@@ -392,6 +409,10 @@ export async function getReading(id: number) {
   return toDTO(await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } }));
 }
 
+export async function deleteReading(id: number) {
+  await db.reading.delete({ where: { id, profileId: await getProfileId() } });
+}
+
 /** Dinleme bölümü bitti: metni göster. */
 export async function revealReading(id: number) {
   const r = await db.reading.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } });
@@ -428,6 +449,8 @@ export async function answerReading(id: number, index: number, given: string) {
   });
   if (updated.score !== null) {
     await markBlockCompleted("listening");
+    const total = parse(updated).draft.questions.length;
+    if (total) await recordDailyResult(updated.score / total);
     if (!parse(updated).flags.length && updated.aiCallId) {
       await addLabel(updated.aiCallId, { verdict: "good", source: "rule", reason: "completed_no_flags" });
     }

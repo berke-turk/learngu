@@ -1,13 +1,17 @@
 import "server-only";
-import { callAI, callAITracked, type ChatTurn } from "@/lib/ai";
+import { callAI, callAITracked, getProvider, type ChatTurn } from "@/lib/ai";
 import { addLabel, removeLabel } from "@/lib/ai-log";
 import type { ChatMessage, ConversationDTO, TurnFeedback } from "@/lib/coach-types";
 import { db } from "@/lib/db";
 import { getProfile, getProfileId } from "@/lib/profile";
-import { getWeakTopics } from "@/lib/learning";
+import { getLearningWords, getWeakTopics } from "@/lib/learning";
 import { buildCoachSystemPrompt, coachResponseSchema, type CoachResponse } from "@/lib/prompts/coach";
 import { targetPack } from "@/lib/prompts/target";
+import { draftCard } from "@/lib/cards";
 import { scenarioOpener } from "@/lib/scenario-openers";
+import { checkSentence } from "@/lib/sentence-check";
+import { splitSentences } from "@/lib/sentences";
+import { withoutArticle } from "@/lib/typing";
 import { buildHintSystemPrompt, HintSchema } from "@/lib/prompts/hint";
 import { getScenario } from "@/lib/scenarios";
 import { getLanguage } from "@/lib/languages";
@@ -45,7 +49,7 @@ export async function sendMessage(conversationId: number, text: string) {
   if (!scenario) throw new Error(`Bilinmeyen senaryo: ${conversation.scenario}`);
 
   const messages = JSON.parse(conversation.messages) as ChatMessage[];
-  const [profile, weakTopics] = await Promise.all([getProfile(), getWeakTopics(3)]);
+  const [profile, weakTopics, learningWords] = await Promise.all([getProfile(), getWeakTopics(3), getLearningWords(6)]);
   const target = targetPack(profile.targetLanguage);
   const CoachResponseSchema = coachResponseSchema(target);
 
@@ -57,6 +61,7 @@ export async function sendMessage(conversationId: number, text: string) {
       scenario,
       cefrLevel: profile.cefrLevel,
       weakTopics,
+      learningWords,
       lang: getLanguage(profile.nativeLanguage),
       target,
     }),
@@ -102,7 +107,64 @@ IMPORTANT: Your previous attempt repeated an earlier reply word for word. Write 
     }),
   };
 
+  if (getProvider() === "local") result = await recheckLocally(result, text, callId, profile, scenario.setting);
+
   return saveCoachTurn(conversation.id, messages, text, result, callId);
+}
+
+/** Bir mesajda en fazla bu kadar cümle ve kelime ayrıca denetlenir (sohbet beklemesin). */
+const RECHECK_SENTENCES = 5;
+const RECHECK_WORDS = 2;
+
+/**
+ * Yerel model sohbeti sürdürürken bir yandan düzeltme yapınca doğru cümleleri de "düzeltiyor"
+ * ("mit Milch" → "mit der Milch"). Bu yüzden düzeltmeler tek işi bu olan ikinci bir çağrıdan alınır,
+ * yeni kelimeler de kart üreticisinden geçer (doğru sözlük biçimi ve cinsiyet). Bu adım başarısız olursa
+ * düzeltme gösterilmez: yanlış düzeltme, hiç düzeltmemekten kötüdür.
+ */
+async function recheckLocally(
+  result: CoachResponse,
+  text: string,
+  callId: number | null,
+  profile: { nativeLanguage: string | null; targetLanguage: string; cefrLevel: string },
+  setting: string,
+): Promise<CoachResponse> {
+  const words = await Promise.all(
+    result.newWords.slice(0, RECHECK_WORDS).map((w) =>
+      draftCard(w.word)
+        .then((d) => ({ word: d.front, meaningTr: d.back, example: d.example }))
+        .catch(() => null),
+    ),
+  );
+  // "es", "mit" gibi üç harften kısa işlev kelimeleri kart olmaz
+  const newWords = words.filter((w) => w !== null && [...withoutArticle(w.word)].length > 3 && w.word.split(" ").length <= 2) as CoachResponse["newWords"];
+  // Ana dilde yazdıysa düzeltilecek bir şey yok; çeviriyi koç zaten verdi
+  if (result.learnerUsedNativeLanguage) return { ...result, corrections: [], newWords };
+
+  const base = {
+    text,
+    task: `A spoken reply in this role-play: ${setting}`,
+    level: profile.cefrLevel,
+    lang: getLanguage(profile.nativeLanguage),
+    target: targetPack(profile.targetLanguage),
+  };
+  const sentences = splitSentences(text);
+  const checked = await Promise.all(
+    sentences.slice(0, RECHECK_SENTENCES).map((sentence) =>
+      checkSentence({ ...base, sentence }).catch((err: Error) => {
+        console.warn("[coach] cümle denetlenemedi:", err.message);
+        return { original: sentence, corrected: sentence, errors: [], callId: null };
+      }),
+    ),
+  );
+  const corrections = checked.flatMap((c) => c.errors);
+  const betterVersion = [...checked.map((c) => c.corrected), ...sentences.slice(RECHECK_SENTENCES)].join(" ");
+  const next = { ...result, corrections, betterVersion, newWords };
+  const key = (cs: CoachResponse["corrections"]) => cs.map((c) => normalize(c.corrected)).sort().join("|");
+  if (key(corrections) !== key(result.corrections)) {
+    await addLabel(callId, { verdict: "bad", source: "verifier", reason: "recheck_disagrees", corrected: next });
+  }
+  return next;
 }
 
 /** Öğrenci takıldığında: koçun son mesajının Türkçesi ve 3 örnek cevap. Kaydedilmez. */
@@ -152,6 +214,27 @@ export async function saveCoachTurn(
   callId?: number | null,
 ) {
   const profileId = await getProfileId();
+  const feedback = await saveFeedback(profileId, conversationId, result, callId);
+  const updated: ChatMessage[] = [
+    ...messages,
+    { role: "user", content: userText, feedback },
+    { role: "assistant", content: result.reply, ...(callId ? { callId } : {}) },
+  ];
+
+  const saved = await db.conversation.update({
+    where: { id: conversationId, profileId },
+    data: { messages: JSON.stringify(updated) },
+  });
+  return toDTO(saved);
+}
+
+/** Düzeltmeleri ve kelimeleri kaydeder (konuşma koçu ve canlı konuşmanın özeti ortak kullanır). */
+export async function saveFeedback(
+  profileId: number,
+  conversationId: number,
+  result: Pick<CoachResponse, "learnerUsedNativeLanguage" | "corrections" | "betterVersion" | "newWords">,
+  callId?: number | null,
+): Promise<TurnFeedback> {
   // Küçük modeller bazen değişiklik içermeyen "düzeltme" döndürür; bunları at.
   const realCorrections = result.corrections.filter((c) => normalize(c.original) !== normalize(c.corrected));
   if (realCorrections.length < result.corrections.length) {
@@ -194,32 +277,21 @@ export async function saveCoachTurn(
     newWords.push({ ...w, word: front, added: !existing });
   }
 
-  const feedback: TurnFeedback = {
+  return {
     usedNativeLanguage: result.learnerUsedNativeLanguage,
     corrections,
     betterVersion: result.betterVersion,
     newWords,
   };
-  const updated: ChatMessage[] = [
-    ...messages,
-    { role: "user", content: userText, feedback },
-    { role: "assistant", content: result.reply, ...(callId ? { callId } : {}) },
-  ];
-
-  const saved = await db.conversation.update({
-    where: { id: conversationId, profileId },
-    data: { messages: JSON.stringify(updated) },
-  });
-  return toDTO(saved);
 }
 
 /** Karşılaştırma için: küçük harf, noktalama ve fazla boşluk olmadan. */
-function normalize(t: string) {
+export function normalize(t: string) {
   return t.toLowerCase().replace(/[^\p{L}\p{N}' ]/gu, "").replace(/\s+/g, " ").trim();
 }
 
 /** Kayıtlı sohbeti model mesaj geçmişine çevirir (yalnızca metin; geri bildirim gönderilmez). */
-function toHistory(messages: ChatMessage[]): ChatTurn[] {
+export function toHistory(messages: ChatMessage[]): ChatTurn[] {
   let history: ChatTurn[] = messages.map((m) => ({ role: m.role, content: m.content }));
   if (history.length > MAX_HISTORY) history = history.slice(-MAX_HISTORY);
   // Geçmiş bir kullanıcı mesajıyla başlamalı: koçun açılış cümlesini bağlam olarak ekle.

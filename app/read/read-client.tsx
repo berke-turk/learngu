@@ -1,6 +1,8 @@
 "use client";
 
+import { LoaderCircle, Volume2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { HistoryList } from "@/components/history-list";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useT } from "@/components/i18n-provider";
@@ -48,12 +50,40 @@ export function ReadClient() {
     }
   }
 
+  async function open(id: number) {
+    setError(null);
+    try {
+      setReading(await api<ReadingDTO>(`/api/read/${id}`));
+      setChoosing(false);
+      window.scrollTo({ top: 0 });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  async function remove(id: number) {
+    setError(null);
+    try {
+      await api(`/api/read/${id}`, { method: "DELETE" });
+      if (reading?.id === id) setReading(null);
+      setState((s) => s && { ...s, completed: s.completed.filter((x) => x.id !== id) });
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
+
+  // Yeni biten kayıt listede görünsün
+  function choose() {
+    setChoosing(true);
+    api<ReadingStateDTO>("/api/read").then(setState).catch(() => undefined);
+  }
+
   const showChooser = state && (!reading || choosing);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <div className="flex items-center justify-between gap-2">
-        <h1 className="text-3xl font-extrabold">{m.read.title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{m.read.title}</h1>
         {reading && !choosing && <Score reading={reading} />}
       </div>
 
@@ -72,17 +102,25 @@ export function ReadClient() {
             setReading((prev) => (prev?.id === r.id ? { ...r, answers: { ...prev.answers, ...r.answers } } : r))
           }
           onError={setError}
-          onNew={() => setChoosing(true)}
+          onNew={choose}
         />
       )}
 
       {showChooser && (
-        <TopicChooser
-          state={state}
-          creating={creating}
-          onCreate={create}
-          onCancel={reading ? () => setChoosing(false) : undefined}
-        />
+        <>
+          <TopicChooser
+            state={state}
+            creating={creating}
+            onCreate={create}
+            onCancel={reading ? () => setChoosing(false) : undefined}
+          />
+          <HistoryList
+            title={m.read.completed}
+            items={state.completed.map((x) => ({ id: x.id, date: x.date, title: x.titleEn, detail: `${x.topicLabel} · ${x.score}/${x.total}` }))}
+            onOpen={open}
+            onDelete={remove}
+          />
+        </>
       )}
     </main>
   );
@@ -143,6 +181,7 @@ function TopicChooser({
         </label>
         <div className="flex gap-2">
           <Button className="flex-1" size="lg" onClick={() => onCreate(topic)} disabled={creating}>
+            {creating && <LoaderCircle aria-hidden className="animate-spin" />}
             {creating ? t.preparing : t.prepare}
           </Button>
           {onCancel && (
@@ -171,6 +210,7 @@ function ReadingView({
   onNew: () => void;
 }) {
   const t = useT().read;
+  const noVoice = useT().speak.noDeviceVoice;
   const player = usePassagePlayer(reading.paragraphs, reading.voice);
   const listening = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "listening");
   const readingQs = reading.questions.map((q, i) => ({ q, i })).filter(({ q }) => q.part === "reading");
@@ -187,7 +227,7 @@ function ReadingView({
 
   return (
     <div className="flex flex-col gap-5">
-      <Card className="brand-glow overflow-hidden">
+      <Card>
         <CardContent className="flex flex-col gap-4">
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <span className="bg-accent text-accent-foreground rounded-full px-2.5 py-1 font-semibold">
@@ -198,12 +238,16 @@ function ReadingView({
             </span>
           </div>
           <div>
-            <h2 data-speak className="text-2xl font-extrabold">
+            <h2 data-speak className="text-2xl font-bold">
               {reading.titleEn}
             </h2>
             {reading.revealed && <p className="text-muted-foreground text-sm">{reading.titleTr}</p>}
           </div>
-          <Player player={player} />
+          {player.voiceMissing ? (
+            <p className="bg-muted rounded-lg px-3 py-2 text-sm">{noVoice}</p>
+          ) : (
+            <Player player={player} />
+          )}
           {!reading.revealed && (
             <p className="text-muted-foreground text-sm">
               {player.finished
@@ -234,7 +278,7 @@ function ReadingView({
                       aria-label={t.listenParagraph(i + 1)}
                       title={t.listenFromHere}
                     >
-                      🔊
+                      <Volume2 aria-hidden className="size-[18px]" />
                     </button>
                     <p
                       data-speak

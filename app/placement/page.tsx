@@ -31,5 +31,7 @@ async function Placement() {
   try {
     name = new Intl.DisplayNames([INTL_LOCALE[locale]], { type: "language" }).of(target.code) ?? target.native;
   } catch {}
-  return <SelfLevelClient languageName={name} current={profile?.cefrLevel ?? "A1"} alphabet={target.alphabetCourse} />;
+  // Yeni bir dile başlayanın varsayılanı en baş; veritabanındaki A2 İngilizce testi atlayanlar içindir
+  const current = profile?.placementDone ? profile.cefrLevel : "A1";
+  return <SelfLevelClient languageName={name} current={current} alphabet={target.alphabetCourse} />;
 }

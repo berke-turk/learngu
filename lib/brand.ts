@@ -7,7 +7,7 @@
  */
 export const BRAND = {
   name: "Learngu",
-  tagline: "Kişisel yapay zekâ İngilizce koçun",
+  tagline: "Kişisel yapay zekâ dil koçun",
   colors: {
     violet: "#6447ff", // gradyan başı
     indigo: "#4527d8", // gradyan sonu, ana renk

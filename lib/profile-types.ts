@@ -6,6 +6,7 @@ export type ProfileDTO = {
   nativeLanguage: string | null;
   targetLanguage: string;
   cefrLevel: string;
+  dailyGoalMinutes: number;
   streakDays: number;
   placementDone: boolean;
   counts: { cards: number; lessons: number; conversations: number };

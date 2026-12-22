@@ -131,7 +131,7 @@ export function AlphabetClient({ profileId }: { profileId: number }) {
         <Button variant="ghost" size="sm" className="self-start" onClick={() => setOpen(null)}>
           {t.back}
         </Button>
-        <h1 className="text-2xl font-extrabold">
+        <h1 className="text-2xl font-bold">
           {open.index + 1}. {group.title[locale]}
         </h1>
         {open.stage === "learn" ? (
@@ -157,7 +157,7 @@ export function AlphabetClient({ profileId }: { profileId: number }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-4 p-4 sm:p-6">
       <div>
-        <h1 className="text-3xl font-extrabold">{t.title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.title}</h1>
         <p className="text-muted-foreground mt-2">{t.intro}</p>
         <p className="mt-2 text-sm font-semibold">
           {t.progress(RU_ALPHABET.filter((g) => done.has(g.id)).length, RU_ALPHABET.length)}
@@ -295,7 +295,7 @@ function Quiz({
     return (
       <Card>
         <CardContent className="flex flex-col gap-3">
-          <p className="text-2xl font-extrabold">{t.result(score, questions.length)}</p>
+          <p className="text-2xl font-bold">{t.result(score, questions.length)}</p>
           <p>{passed ? t.passed : t.failed}</p>
           <div className="flex flex-wrap gap-2">
             {passed && onNext && <Button onClick={onNext}>{t.nextGroup}</Button>}

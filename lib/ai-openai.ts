@@ -9,24 +9,6 @@ import { openAISettings } from "@/lib/settings";
  * Cevap JSON şemasıyla istenir; sağlayıcı şemayı desteklemezse JSON modu + şema prompt'ta.
  */
 
-export const OPENAI_PRESETS = {
-  openai: {
-    label: "ChatGPT (OpenAI)",
-    baseUrl: "https://api.openai.com/v1",
-    model: "gpt-5-mini",
-    keyUrl: "platform.openai.com",
-  },
-  gemini: {
-    label: "Gemini (Google)",
-    baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai",
-    model: "gemini-2.5-flash",
-    keyUrl: "aistudio.google.com",
-  },
-  custom: { label: "OpenAI uyumlu (OpenRouter, Ollama, LM Studio…)", baseUrl: "", model: "", keyUrl: "" },
-} as const;
-
-export type OpenAIPreset = keyof typeof OPENAI_PRESETS;
-
 type ChatResponse = {
   choices?: { message?: { content?: string | null; refusal?: string | null }; finish_reason?: string }[];
   error?: { message?: string };
@@ -40,25 +22,57 @@ function stripFences(text: string) {
     .trim();
 }
 
+/** Geçici hatalar: sunucu yoğun ya da hız sınırı. Kısa bir beklemeyle iki kez daha denenir (korayaclan, PR #6). */
+const RETRYABLE = new Set([429, 500, 502, 503, 504, 529]);
+const BACKOFF_MS = [1200, 2800];
+const MAX_WAIT_MS = 10_000;
+
+function retryAfterMs(headers: Headers): number | null {
+  const raw = headers.get("retry-after");
+  if (!raw) return null;
+  const ms = Number.isFinite(Number(raw)) ? Number(raw) * 1000 : Date.parse(raw) - Date.now();
+  return ms > 0 ? ms : null;
+}
+
+async function fetchWithRetry(send: () => Promise<Response>): Promise<Response> {
+  for (let attempt = 0; ; attempt++) {
+    const last = attempt >= BACKOFF_MS.length;
+    const res = await send().catch((err: Error) => {
+      // Zaman aşımı yeniden denenmez: kullanıcı zaten dakikalarca bekledi
+      if (last || err.name === "TimeoutError") throw new AIError(`API'ye ulaşılamadı: ${err.message}`, "connection");
+      return null;
+    });
+    if (res && (last || !RETRYABLE.has(res.status))) return res;
+    const wait = (res && retryAfterMs(res.headers)) ?? BACKOFF_MS[attempt];
+    if (res && wait > MAX_WAIT_MS) return res; // uzun bekleme istiyorsa hatayı hemen göster
+    await new Promise((r) => setTimeout(r, wait));
+  }
+}
+
 export async function callOpenAICompat<S extends z.ZodType>(opts: {
   system?: string;
   history: ChatTurn[];
   prompt: string;
   schema: S;
   maxTokens: number;
+  effort?: "low" | "medium" | "high";
 }): Promise<z.infer<S>> {
   const cfg = openAISettings();
   if (!cfg.baseUrl || !cfg.model)
     throw new AIError("API adresi ya da model adı tanımlı değil. Kurulum ekranından ekle.", "config");
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>;
-  const official = cfg.baseUrl.includes("api.openai.com");
+  const official = cfg.preset === "openai" || cfg.baseUrl.includes("api.openai.com");
+  const gemini = cfg.preset === "gemini";
+  // Düşünen modeller varsayılan ayarda sohbet için yavaş kalır; düşünme token'ları da sınıra sayılır
+  const thinks = gemini || /^(gpt-[6-9]|gpt-5\.|o\d)/.test(cfg.model);
+  const limit = Math.max(opts.maxTokens + (thinks ? 4000 : 0), 4000);
 
   const request = async (mode: "schema" | "json") => {
     const system =
       mode === "schema"
         ? opts.system
         : `${opts.system ?? ""}\n\nAnswer with ONE JSON object that matches this JSON schema exactly:\n${JSON.stringify(jsonSchema)}`;
-    const res = await fetch(`${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
+    const send = () => fetch(`${cfg.baseUrl.replace(/\/+$/, "")}/chat/completions`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -77,11 +91,13 @@ export async function callOpenAICompat<S extends z.ZodType>(opts: {
             : { type: "json_object" },
         // OpenAI'nin yeni modelleri max_tokens yerine max_completion_tokens ister
         ...(official
-          ? { max_completion_tokens: Math.max(opts.maxTokens, 4000) }
-          : { max_tokens: Math.max(opts.maxTokens, 4000) }),
+          ? { max_completion_tokens: limit }
+          : { max_tokens: limit }),
+        ...(thinks && mode === "schema" && (official || gemini) ? { reasoning_effort: opts.effort ?? "low" } : {}),
       }),
       signal: AbortSignal.timeout(180_000),
     });
+    const res = await fetchWithRetry(send);
     const body = (await res.json().catch(() => ({}))) as ChatResponse;
     return { res, body };
   };
@@ -91,10 +107,15 @@ export async function callOpenAICompat<S extends z.ZodType>(opts: {
   if (res.status === 400) ({ res, body } = await request("json"));
   if (!res.ok) {
     const msg = body.error?.message ?? res.statusText;
-    throw new AIError(
-      `API hatası (${res.status}): ${msg}`,
-      res.status === 401 || res.status === 403 ? "config" : "parse",
-    );
+    const kind =
+      res.status === 401 || res.status === 403
+        ? "invalid_key"
+        : res.status === 402 || /insufficient_quota|exceeded your current quota|billing/i.test(msg)
+          ? "no_credit"
+          : res.status === 429
+            ? "rate_limit"
+            : "api";
+    throw new AIError(kind === "api" ? `${res.status}: ${msg}` : `API hatası (${res.status}): ${msg}`, kind);
   }
 
   const choice = body.choices?.[0];

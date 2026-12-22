@@ -3,14 +3,14 @@ import type { MetadataRoute } from "next";
 // Web uygulaması manifesti: telefonda "Ana ekrana ekle" ile uygulama gibi açılır.
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Learngu — your English coach",
+    name: "Learngu — your language coach",
     short_name: "Learngu",
-    description: "Your personal AI English tutor, running on your own computer",
+    description: "Your personal AI language tutor, running on your own computer",
     start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait",
-    background_color: "#faf9ff",
+    background_color: "#f5f6f8",
     theme_color: "#4527d8",
     icons: [
       { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },

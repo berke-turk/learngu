@@ -1,7 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { useFillLang, useIntlLocale, useLocale, useNativeLanguage, useT } from "@/components/i18n-provider";
+import { AudioLines, ChevronRight } from "lucide-react";
+import { useFillLang, useLocale, useNativeLanguage, useT, useTargetLanguage } from "@/components/i18n-provider";
+import { HistoryList } from "@/components/history-list";
+import { SpeakButton } from "@/components/speak-button";
 import { TargetKeys, useTargetInput } from "@/components/target-keys";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,15 +20,41 @@ import { mistakeLabel } from "@/lib/mistake-types";
 import { SCENARIO_CATEGORIES, scenarioText, type Scenario, type ScenarioCategory } from "@/lib/scenarios";
 import { cn } from "@/lib/utils";
 
+/** Açık sohbet: başka sekmeye gidip dönünce kaldığı yerden sürer (korayaclan, PR #9). */
+const ACTIVE_KEY = "speak.active";
+
 export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
+  const live = useT().live;
   const t = useT().speak;
   const locale = useLocale();
-  const intl = useIntlLocale();
   const text = (s: Scenario) => scenarioText(s, locale);
-  const [conversation, setConversation] = useState<ConversationDTO | null>(null);
+  const [conversation, setConversationState] = useState<ConversationDTO | null>(null);
+  const setConversation = (c: ConversationDTO | null) => {
+    if (c) sessionStorage.setItem(ACTIVE_KEY, String(c.id));
+    else sessionStorage.removeItem(ACTIVE_KEY);
+    setConversationState(c);
+  };
   const [recent, setRecent] = useState<ConversationDTO[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState<ScenarioCategory | "all">("all");
+
+  useEffect(() => {
+    const id = Number(sessionStorage.getItem(ACTIVE_KEY));
+    if (!id) return;
+    api<ConversationDTO>(`/api/speak/conversations/${id}`)
+      .then(setConversationState)
+      .catch(() => sessionStorage.removeItem(ACTIVE_KEY)); // silinmiş ya da başka profilin sohbeti
+  }, []);
+
+  async function remove(id: number) {
+    setError(null);
+    try {
+      await api(`/api/speak/conversations/${id}`, { method: "DELETE" });
+      setRecent((list) => list.filter((c) => c.id !== id));
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  }
 
   useEffect(() => {
     if (conversation) return;
@@ -64,10 +94,34 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-4 sm:p-6">
       <div>
-        <h1 className="text-3xl font-extrabold">{t.title}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.title}</h1>
         <p className="text-muted-foreground text-sm">{t.intro(scenarios.length)}</p>
       </div>
       {error && <ErrorBox message={error} />}
+
+      <Link href="/live" className="bg-card border-border hover:border-primary flex items-center gap-4 rounded-2xl border p-4 transition-colors">
+        <AudioLines aria-hidden className="text-primary size-6 shrink-0" />
+        <span className="flex-1">
+          <span className="block font-bold">{live.title}</span>
+          <span className="text-muted-foreground block text-sm">{live.intro}</span>
+        </span>
+        <ChevronRight aria-hidden className="text-muted-foreground size-4 shrink-0" />
+      </Link>
+
+      <HistoryList
+        title={t.recent}
+        items={recent.slice(0, 5).map((c) => {
+          const sc = scenarios.find((s) => s.id === c.scenario);
+          return {
+            id: c.id,
+            date: c.createdAt,
+            title: sc ? text(sc).title : c.scenario,
+            detail: t.messages(c.messages.filter((m) => m.role === "user").length),
+          };
+        })}
+        onOpen={(id) => setConversation(recent.find((c) => c.id === id) ?? null)}
+        onDelete={remove}
+      />
 
       <div className="flex flex-wrap gap-2" role="tablist" aria-label={t.groups}>
         {[{ id: "all" as const, titleTr: t.all, titleEn: t.all }, ...SCENARIO_CATEGORIES].map((c) => {
@@ -130,32 +184,6 @@ export function SpeakClient({ scenarios }: { scenarios: Scenario[] }) {
           </section>
         );
       })}
-
-      {recent.length > 0 && (
-        <section className="flex flex-col gap-2">
-          <h2 className="text-lg font-bold">{t.recent}</h2>
-          {recent.map((c) => {
-            const turns = c.messages.filter((m) => m.role === "user").length;
-            const sc = scenarios.find((s) => s.id === c.scenario);
-            return (
-              <button
-                key={c.id}
-                type="button"
-                onClick={() => setConversation(c)}
-                className="bg-card ring-foreground/[0.07] hover:bg-accent flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-sm ring-1 transition-colors"
-              >
-                <span className="flex items-center gap-2 font-medium">
-                  <span aria-hidden>{sc?.icon ?? "💬"}</span>
-                  {sc ? text(sc).title : c.scenario}
-                </span>
-                <span className="text-muted-foreground">
-                  {t.messages(turns)} · {new Date(c.createdAt).toLocaleDateString(intl)}
-                </span>
-              </button>
-            );
-          })}
-        </section>
-      )}
     </main>
   );
 }
@@ -373,7 +401,7 @@ function ChatView({
                 send();
               }
             }}
-            placeholder={stt.listening ? L(t.listening) : stt.supported ? t.placeholder : t.placeholderNoMic}
+            placeholder={stt.listening ? L(t.listening) : L(stt.supported ? t.placeholder : t.placeholderNoMic)}
             rows={2}
             className="min-h-12 resize-none"
             autoFocus
@@ -400,27 +428,6 @@ function ChatView({
 }
 
 type TTS = ReturnType<typeof useSpeechSynthesis>;
-
-function SpeakButton({ text, tts, className }: { text: string; tts: TTS; className?: string }) {
-  const c = useT().cards;
-  if (!tts.supported) return null;
-  const active = tts.speakingText === text;
-  const loading = tts.loadingText === text;
-  return (
-    <button
-      type="button"
-      onClick={(e) => {
-        e.stopPropagation();
-        if (active) tts.stop();
-        else tts.speak(text);
-      }}
-      className={cn("text-muted-foreground hover:text-foreground shrink-0 text-sm", className)}
-      aria-label={active ? c.stopReading : c.readAloud}
-    >
-      {loading ? <span className="inline-block animate-pulse">⏳</span> : active ? "⏹" : "🔊"}
-    </button>
-  );
-}
 
 function Bubble({ role, children }: { role: "user" | "assistant"; children: React.ReactNode }) {
   return (
@@ -461,16 +468,19 @@ function MessageBubble({
   return (
     <div className="flex flex-col items-end gap-1">
       <Bubble role="user">{message.content}</Bubble>
-      {message.feedback && <FeedbackBox feedback={message.feedback} onFlag={onFlag} tts={tts} />}
+      {message.feedback && <FeedbackBox said={message.content} feedback={message.feedback} onFlag={onFlag} tts={tts} />}
     </div>
   );
 }
 
-function FeedbackBox({
+export function FeedbackBox({
+  said,
   feedback,
   onFlag,
   tts,
 }: {
+  /** Öğrencinin yazdığı mesaj */
+  said: string;
   feedback: TurnFeedback;
   onFlag: (mistakeId: number, flaggedWrong: boolean) => void;
   tts: TTS;
@@ -479,8 +489,12 @@ function FeedbackBox({
   const t = useT().speak;
   const locale = useLocale();
   const native = useNativeLanguage();
+  const target = useTargetLanguage();
   const usedNative = Boolean(feedback.usedNativeLanguage ?? feedback.usedTurkish);
   const count = feedback.corrections.filter((c) => !c.flaggedWrong).length;
+  // Mesajla aynıysa "daha doğal söyleyiş" bilgi vermez
+  const plain = (s: string) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  const better = plain(feedback.betterVersion) !== plain(said) ? feedback.betterVersion : "";
   const [open, setOpen] = useState(count > 0 || usedNative);
   const addedWords = feedback.newWords.filter((w) => w.added).length;
 
@@ -492,7 +506,9 @@ function FeedbackBox({
         className="text-muted-foreground hover:text-foreground ml-auto flex items-center gap-2"
       >
         {usedNative ? (
-          <Badge variant="outline">{native.toUpperCase()} → EN</Badge>
+          <Badge variant="outline">
+            {native.toUpperCase()} → {target.code.toUpperCase()}
+          </Badge>
         ) : count > 0 ? (
           <Badge variant="destructive">{t.corrections(count)}</Badge>
         ) : (
@@ -529,12 +545,12 @@ function FeedbackBox({
             </div>
           ))}
 
-          {feedback.betterVersion && (
+          {better && (
             <div>
               <p className="text-muted-foreground text-xs">{usedNative ? L(t.sayItLikeThis) : t.moreNatural}</p>
               <p className="flex items-start gap-2 italic">
-                <span data-speak>{feedback.betterVersion}</span>
-                <SpeakButton text={feedback.betterVersion} tts={tts} />
+                <span data-speak>{better}</span>
+                <SpeakButton text={better} tts={tts} />
               </p>
             </div>
           )}
@@ -559,13 +575,16 @@ function FeedbackBox({
   );
 }
 
-function HintPanel({
+export function HintPanel({
   hint,
   onUse,
   onClose,
   tts,
+  examples,
 }: {
   hint: Hint;
+  /** Örneklerin başlığı (canlı konuşmada kutuya yazılmaz, sesli söylenir) */
+  examples?: string;
   onUse: (en: string) => void;
   onClose: () => void;
   tts: TTS;
@@ -584,7 +603,7 @@ function HintPanel({
       </div>
 
       <div className="flex flex-col gap-2">
-        <p className="text-muted-foreground text-xs">{t.examples}</p>
+        <p className="text-muted-foreground text-xs">{examples ?? t.examples}</p>
         {hint.suggestions.map((sug, i) => (
           <button
             key={i}

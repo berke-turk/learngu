@@ -52,7 +52,7 @@ export function SelfLevelClient({
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-5 p-4 pb-[var(--nav-bottom)] sm:p-6">
       <div>
-        <h1 className="text-3xl font-extrabold">{t.selfTitle(languageName)}</h1>
+        <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.selfTitle(languageName)}</h1>
         <p className="text-muted-foreground mt-2">{t.selfHelp(languageName)}</p>
         {alphabet && (
           <Link href="/alphabet" className="text-primary mt-2 inline-block text-sm font-semibold hover:underline">

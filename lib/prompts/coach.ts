@@ -46,6 +46,8 @@ export function buildCoachSystemPrompt(opts: {
   scenario: Scenario;
   cefrLevel: string;
   weakTopics: string[];
+  /** Kartlardan, şu an öğrenilen kelimeler */
+  learningWords?: string[];
   lang: Language;
   target: TargetPack;
 }): string {
@@ -90,5 +92,9 @@ Most learner messages contain only 0-2 real mistakes. ${t.coach.falsePositiveNot
 
 ${nativeLanguageRule(lang)}${examplesNote(lang)}${targetFieldRule(t)}
 
-The learner's weakest topics so far: ${weak}. Pay extra attention to these, and when natural, steer the conversation so the learner has to use them.`;
+The learner's weakest topics so far: ${weak}. Pay extra attention to these, and when natural, steer the conversation so the learner has to use them.${
+    opts.learningWords?.length
+      ? `\nWords the learner is learning right now: ${opts.learningWords.join(", ")}. When one fits the situation, use it in "reply" or ask something that lets the learner use it. Never list them and never force them.`
+      : ""
+  }`;
 }

@@ -66,3 +66,15 @@ next-env.d.ts
 /promo/qa/
 /promo/out/
 /promo/*/vo.mp3
+
+# Android uygulaması: paketler, derleme çıktıları ve imza anahtarı
+/mobile/node_modules/
+/mobile/dist/
+/mobile/android/app/src/main/assets/
+*.keystore
+*.jks
+
+__pycache__/
+
+# release notes, thread videos and test builds (large, not part of the source)
+/Learngu-*-Paylasim/

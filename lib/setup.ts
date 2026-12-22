@@ -1,9 +1,12 @@
 import "server-only";
 import fs from "node:fs";
 import os from "node:os";
-import { getSharedLlama } from "@/lib/ai-local";
-import { OPENAI_PRESETS } from "@/lib/ai-openai";
-import { MODELS_DIR, aiProviderSetting, localModelPathSetting, needsSetup, openAISettings, writeSettings } from "@/lib/settings";
+import path from "node:path";
+import { getSharedLlama, releaseLocal } from "@/lib/ai-local";
+import { MODELS_DIR, aiProviderSetting, localModelPathSetting, needsSetup, openAISettings, readSettings, writeSettings } from "@/lib/settings";
+import { apiState, switchToApi } from "@/lib/setup-api";
+export { forgetKey, setAnthropicKey, setLive, setOpenAI } from "@/lib/setup-api";
+import { startSTTDownload, sttState } from "@/lib/stt";
 import { prepareTTS } from "@/lib/tts";
 import { UserError } from "@/lib/user-error";
 
@@ -71,22 +74,69 @@ export async function getSetupState() {
   const modelPath = localModelPathSetting();
   return {
     needsSetup: needsSetup(),
-    provider: aiProviderSetting(),
-    api: (() => {
-      const o = openAISettings();
-      return { preset: o.preset, baseUrl: o.baseUrl, model: o.model, hasKey: Boolean(o.key) };
-    })(),
-    modelFile: modelPath ? modelPath.split(/[\\/]/).pop() : null,
+    /** Seçili genel model: "local", "anthropic" ya da API servisi */
+    active: aiProviderSetting() === "openai" ? openAISettings().preset : aiProviderSetting(),
+    ...apiState(),
+    modelFile: modelPath ? path.basename(modelPath) : null,
+    /** Listede olmayan, kullanıcının kendi gösterdiği dosya */
+    ownModel: ownModel(),
+    /** Yerel konuşma tanıma (Whisper); telefonda null: telefonun kendi tanıması kullanılır */
+    stt: await sttState(),
+    /** Bu cihazda yerel model indirilebilir mi (telefonda hayır) */
+    localModels: true,
     hardware: await getHardware(),
-    choices: MODEL_CHOICES,
+    choices: MODEL_CHOICES.map((c) => ({ ...c, installed: installedPath(c) !== null })),
     download: running().state,
   };
+}
+
+/** Model daha önce inmiş mi: uygulamanın klasöründe ya da seçili modelin yanında tam boyda duruyorsa evet. */
+function installedPath(choice: (typeof MODEL_CHOICES)[number]): string | null {
+  const s = readSettings();
+  const dirs = [MODELS_DIR, ...[s.localModelPath, process.env.LOCAL_MODEL_PATH].filter(Boolean).map((p) => path.dirname(p!))];
+  for (const dir of new Set(dirs)) {
+    const file = path.join(/*turbopackIgnore: true*/ dir, choice.file);
+    try {
+      if (fs.statSync(/*turbopackIgnore: true*/ file).size > choice.sizeGB * 0.9e9) return file;
+    } catch {
+      // yok: sıradakine bak
+    }
+  }
+  return null;
+}
+
+function ownModel(): string | null {
+  const p = readSettings().ownModelPath;
+  return p && fs.existsSync(/*turbopackIgnore: true*/ p) ? path.basename(p) : null;
+}
+
+/** Genel modeli değiştir: inmiş yerel model, kendi dosyan ya da ayarlı bir API. Hiçbir şey yeniden inmez. */
+export function switchModel(id: string) {
+  const choice = MODEL_CHOICES.find((c) => c.id === id);
+  const file = choice ? installedPath(choice) : id === "own" ? readSettings().ownModelPath : id === "local" ? localModelPathSetting() : null;
+  if (file) {
+    if (!fs.existsSync(/*turbopackIgnore: true*/ file)) throw new UserError("fileNotGguf");
+    writeSettings({ provider: "local", localModelPath: file });
+    return;
+  }
+  if (choice || id === "own" || id === "local") throw new UserError("noModel");
+  switchToApi(id);
+  // Ekran kartı belleği boşalsın; geri dönünce dosyadan yeniden yüklenir
+  releaseLocal();
+}
+
+export function downloadSTT() {
+  startSTTDownload();
 }
 
 /** Modeli arka planda indirmeye başla (zaten iniyorsa bir şey yapma). */
 export async function startModelDownload(id: ModelChoiceId) {
   const choice = MODEL_CHOICES.find((c) => c.id === id);
   if (!choice) throw new Error("Bilinmeyen model");
+  if (installedPath(choice)) {
+    switchModel(id);
+    return running().state;
+  }
   const r = running();
   if (r.state.status === "downloading" || r.state.status === "voice") return r.state;
 
@@ -151,36 +201,5 @@ export function setLocalModelFile(filePath: string) {
   if (!p.toLowerCase().endsWith(".gguf") || !fs.existsSync(p)) {
     throw new UserError("fileNotGguf");
   }
-  writeSettings({ provider: "local", localModelPath: p });
-}
-
-/** Claude API anahtarını kaydet ve sağlayıcıyı Claude yap. */
-export function setAnthropicKey(key: string) {
-  const k = key.trim();
-  if (!/^sk-ant-[\w-]{20,}$/.test(k)) throw new UserError("notClaudeKey");
-  writeSettings({ provider: "anthropic", anthropicKey: k });
-}
-
-/** OpenAI uyumlu API (ChatGPT, Gemini, OpenRouter, Ollama...). Anahtar boş bırakılırsa eskisi kalır. */
-export function setOpenAI(input: { preset?: string; baseUrl?: string; model?: string; key?: string }) {
-  const preset = (["openai", "gemini", "custom"] as const).find((p) => p === input.preset) ?? "custom";
-  const baseUrl = (preset === "custom" ? String(input.baseUrl ?? "") : OPENAI_PRESETS[preset].baseUrl).trim();
-  const model = String(input.model ?? "").trim() || OPENAI_PRESETS[preset].model;
-  const key = String(input.key ?? "").trim();
-  if (!/^https?:\/\/\S+$/.test(baseUrl) || !model) throw new UserError("badApiConfig");
-  const prev = openAISettings();
-  // Hazır sağlayıcılarda anahtar zorunlu (yerel sunucularda gerekmeyebilir)
-  if (preset !== "custom" && !key && !(prev.key && prev.preset === preset)) throw new UserError("badApiConfig");
-  writeSettings({
-    provider: "openai",
-    openaiPreset: preset,
-    openaiBaseUrl: baseUrl,
-    openaiModel: model,
-    ...(key ? { openaiKey: key } : prev.preset === preset ? {} : { openaiKey: "" }),
-  });
-}
-
-/** Sağlayıcıyı tekrar yerel modele çevir (model dosyası varsa). */
-export function switchToLocal() {
-  writeSettings({ provider: "local" });
+  writeSettings({ provider: "local", localModelPath: p, ownModelPath: p });
 }

@@ -15,6 +15,11 @@ export function normalizeChar(c: string): string {
     .replace(/ /g, " ");
 }
 
+/** Almanca klavye olmadan yazım: ae/oe/ue ve ss (schoen → schön, Strasse → Straße). */
+function foldUmlauts(s: string): string {
+  return s.replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss");
+}
+
 /** Aksanları kaldırır (é → e, ç → c, ё → е). */
 export function stripAccents(s: string): string {
   return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/œ/g, "oe").replace(/ß/g, "ss");
@@ -74,7 +79,7 @@ export function isSpellingSlip(expected: string, typed: string): boolean {
   const t = normalize(typed);
   if (!t || t === e) return false;
   // Yalnızca aksanlar eksik ("cafe" → "café"): kelime biliniyor, yazım hatası
-  if (stripAccents(e) === stripAccents(t)) return true;
+  if (stripAccents(e) === stripAccents(t) || foldUmlauts(e) === foldUmlauts(t)) return true;
   const dist = editDistance(e, t);
   return dist <= 2 && dist < [...e].length / 2;
 }
@@ -125,21 +130,34 @@ function stemOf(word: string): string {
 }
 
 /**
+ * Kartın başındaki artikel ve sonundaki "(m.)" gibi notlar: örnek cümlede başka biçimde geçebilir
+ * ("der Hund" → "einen Hund", "l'eau (f.)" → "d'eau"), bu yüzden arama kelimenin kendisiyle yapılır.
+ */
+const ARTICLE = /^(?:(?:der|die|das|le|la|les|un|une|el|los|las|il|lo|gli|sich|to|the|an?)\s+|l['’]|s['’])/i;
+
+export function withoutArticle(front: string): string {
+  const bare = front.replace(/\s*\([^)]*\)\s*$/, "").trim();
+  const word = bare.replace(ARTICLE, "").trim();
+  return word || bare;
+}
+
+/**
  * Örnek cümlede kartın kelimesini bulur: "We deploy on Tuesdays" / "deployed" / "has deployed".
  * Çok kelimeli ifadelerde ilk kelime çekimli olabilir: "have a look" → "had a look" (bulunamaz),
  * "take ownership" → "took ownership" (bulunamaz), "takes ownership" (bulunur).
  * Bulamazsa null: cümle boşluksuz dikte edilir.
  */
 export function clozeSentence(example: string, front: string): Cloze | null {
-  const words = front.trim().split(/\s+/).filter(Boolean);
+  const key = withoutArticle(front);
+  const words = key.split(/\s+/).filter(Boolean);
   if (!words.length || !example) return null;
   const pattern = words
-    .map((w) => (/^[a-z]+$/i.test(w) && w.length >= 3 ? `${escapeRegExp(stemOf(w))}[a-z']*` : escapeRegExp(w)))
+    .map((w) => (/^\p{L}+$/u.test(w) && w.length >= 3 ? `${escapeRegExp(stemOf(w))}[\\p{L}']*` : escapeRegExp(w)))
     .join("\\s+");
-  const re = new RegExp(`(?<![\\p{L}'])${pattern}(?![\\p{L}])`, "giu");
+  const re = new RegExp(`(?<![\\p{L}])${pattern}(?![\\p{L}])`, "giu");
   for (const m of example.matchAll(re)) {
     // Kök ilgisiz daha uzun bir kelimeyi yakalamasın ("car" → "careful"); sıradaki eşleşmeye bak
-    if (words.length === 1 && [...m[0]].length > [...front].length + 3) continue;
+    if (words.length === 1 && [...m[0]].length > [...key].length + 3) continue;
     const i = m.index ?? 0;
     return { before: example.slice(0, i), target: m[0], after: example.slice(i + m[0].length) };
   }

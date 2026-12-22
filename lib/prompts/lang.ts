@@ -36,4 +36,11 @@ export function looksTurkish(lang: Language, text: string): boolean {
   return /[ğışİĞŞ]/.test(text) || TURKISH_WORDS.test(text);
 }
 
+/** Ana dil alanı İngilizce mi yazılmış? (küçük model Türkçe yerine İngilizceye kayabiliyor) */
+export function looksEnglish(lang: Language, text: string): boolean {
+  if (lang.code === "en") return false;
+  const hits = text.toLowerCase().match(/(?<!\p{L})(the|is|are|because|and|here|needs|should|this|so|it's|you|we|with)(?!\p{L})/gu) ?? [];
+  return new Set(hits).size >= 3;
+}
+
 export { getLanguage };

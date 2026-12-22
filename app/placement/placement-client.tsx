@@ -94,7 +94,7 @@ export function PlacementClient() {
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-4 p-4 sm:p-6">
-      <h1 className="text-3xl font-extrabold">{t.title}</h1>
+      <h1 className="text-[1.75rem] leading-tight font-bold sm:text-[2rem]">{t.title}</h1>
 
       {error && (
         <div className="border-destructive/50 bg-destructive/10 text-destructive rounded-md border px-3 py-2 text-sm">
@@ -109,7 +109,12 @@ export function PlacementClient() {
       {progress && step === "mc" && <MultipleChoice progress={progress} onChange={update} />}
 
       {progress && step === "speaking" && (
-        <Speaking progress={progress} onChange={update} onSubmit={() => submit(progress)} />
+        <Speaking
+          progress={progress}
+          onChange={update}
+          onSubmit={() => submit(progress)}
+          onSkip={() => submit({ ...progress, speaking: {} })}
+        />
       )}
 
       {step === "submitting" && (
@@ -250,10 +255,13 @@ function Speaking({
   progress,
   onChange,
   onSubmit,
+  onSkip,
 }: {
   progress: Progress;
   onChange: (p: Progress) => void;
   onSubmit: () => void;
+  /** Konuşma bölümünü atla: seviye yalnızca çoktan seçmeli kısımdan hesaplanır */
+  onSkip: () => void;
 }) {
   const t = useT().placement;
   const locale = useLocale();
@@ -289,6 +297,18 @@ function Speaking({
   return (
     <>
       <ProgressBar value={index} total={total} label={t.speaking(index + 1, total)} />
+      <Button
+        variant="ghost"
+        size="sm"
+        className="self-end"
+        onClick={() => {
+          stt.stop();
+          tts.stop();
+          onSkip();
+        }}
+      >
+        {t.skipSpeaking}
+      </Button>
       <Card>
         <CardContent className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-2">

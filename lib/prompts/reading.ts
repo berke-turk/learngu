@@ -55,7 +55,7 @@ export function levelGuide(level: string, t?: TargetPack) {
   return guide[level] ?? guide.B1;
 }
 
-export function buildReadingPrompt(opts: { level: string; topicHint: string; avoidTitles: string[]; lang: Language; target: TargetPack }) {
+export function buildReadingPrompt(opts: { level: string; topicHint: string; avoidTitles: string[]; learningWords?: string[]; lang: Language; target: TargetPack }) {
   const t = opts.target;
   const T = t.name;
   const g = levelGuide(opts.level, t);
@@ -80,7 +80,11 @@ ${scriptRule(opts.lang, t)}
 ${nativeLanguageRule(opts.lang)}${examplesNote(opts.lang)}${targetFieldRule(t)}`;
 
   const prompt = `Topic: ${opts.topicHint}.
-${opts.avoidTitles.length ? `Write about something different from these earlier texts: ${opts.avoidTitles.join("; ")}.` : ""}`;
+${opts.avoidTitles.length ? `Write about something different from these earlier texts: ${opts.avoidTitles.join("; ")}.` : ""}${
+    opts.learningWords?.length
+      ? `\nThe learner is currently learning these words. Use 3 to 5 of them where they fit naturally; ignore the ones that do not fit the topic: ${opts.learningWords.join(", ")}.`
+      : ""
+  }`;
   return { system, prompt };
 }
 

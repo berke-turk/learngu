@@ -1,14 +1,18 @@
 import "server-only";
-import { callAI, callAITracked } from "@/lib/ai";
+import { callAI, callAITracked, getProvider } from "@/lib/ai";
 import { addLabel, removeLabel } from "@/lib/ai-log";
 import { dayKey } from "@/lib/dates";
 import { db } from "@/lib/db";
 import { getProfile, getProfileId, getTargetPack } from "@/lib/profile";
 import { targetPack } from "@/lib/prompts/target";
+import { bankLesson } from "@/lib/lesson-bank";
+import { checkSentence } from "@/lib/sentence-check";
 import { getWeakTopicScores } from "@/lib/learning";
+import { recordDailyResult } from "@/lib/level-progress";
+import { chooseTopic } from "@/lib/topic-choice";
 import { markBlockCompleted } from "@/lib/study";
 import type { AnswerResult, LessonDTO, LessonStateDTO, TopicOption } from "@/lib/lesson-types";
-import { getLocale, getNativeLanguageForAI } from "@/lib/i18n/server";
+import { getLocale, getNativeLanguageForAI, getT } from "@/lib/i18n/server";
 import { getLanguage } from "@/lib/languages";
 import { mistakeLabel, type MistakeType } from "@/lib/mistake-types";
 import {
@@ -20,7 +24,7 @@ import {
   LessonSchema,
   type LessonDraft,
 } from "@/lib/prompts/lesson";
-import { ensureLessonQuality, normalize, repairExercise } from "@/lib/lesson-quality";
+import { ensureLessonQuality, normalize, repairExercise, sanitize } from "@/lib/lesson-quality";
 
 export { normalize, repairBlank } from "@/lib/lesson-quality";
 import type { Lesson } from "@/lib/generated/prisma/client";
@@ -73,36 +77,45 @@ async function getTopicOptions(): Promise<TopicOption[]> {
     .map(({ type, label, score }) => ({ type, label, score: Math.round(score * 10) / 10 }));
 }
 
-/**
- * Günün konusu (PLAN.md "Öğrenme motoru" 2): en yüksek zayıf konu puanı.
- * Hiç hata yoksa müfredattaki, en uzun süredir işlenmemiş konu.
- */
+/** Günün konusu: zayıf konular, yeni müfredat konuları ve tekrar karışık gelir (lib/topic-choice.ts). */
 async function pickTopic(options: TopicOption[]): Promise<string> {
-  if ((options[0]?.score ?? 0) > 0) return options[0].type;
   const recent = await db.lesson.findMany({
     where: { profileId: await getProfileId() },
     orderBy: { createdAt: "desc" },
-    take: 30,
+    take: 60,
     select: { topic: true },
   });
-  const taught = recent.map((r) => r.topic);
-  const topics = await lessonTopics();
-  const fresh = topics.find((t) => !taught.includes(t));
-  if (fresh) return fresh;
-  // Hepsi işlendiyse en eski işleneni seç
-  return [...topics].sort((a, b) => taught.indexOf(b) - taught.indexOf(a))[0];
+  return chooseTopic(await lessonTopics(), options, recent.map((r) => r.topic));
 }
 
 export async function getLessonState(): Promise<LessonStateDTO> {
-  const [lesson, topics] = await Promise.all([
-    db.lesson.findFirst({ where: { profileId: await getProfileId(), date: dayKey() }, orderBy: { createdAt: "desc" } }),
+  const profileId = await getProfileId();
+  const [lesson, topics, done, locale] = await Promise.all([
+    db.lesson.findFirst({ where: { profileId, date: dayKey() }, orderBy: { createdAt: "desc" } }),
     getTopicOptions(),
+    db.lesson.findMany({ where: { profileId, score: { not: null } }, orderBy: { createdAt: "desc" }, take: 20 }),
+    getLocale(),
   ]);
-  return { lesson: lesson ? await toDTO(lesson) : null, suggestedTopic: await pickTopic(topics), topics };
+  const completed = done.map((l) => {
+    const { draft } = parseContent(l);
+    return {
+      id: l.id,
+      date: l.date,
+      topicLabel: mistakeLabel(l.topic, locale),
+      titleTr: draft.titleTr,
+      score: l.score ?? 0,
+      total: draft.exercises.length,
+    };
+  });
+  return { lesson: lesson ? await toDTO(lesson) : null, completed, suggestedTopic: await pickTopic(topics), topics };
 }
 
 export async function getLesson(id: number) {
   return toDTO(await db.lesson.findUniqueOrThrow({ where: { id, profileId: await getProfileId() } }));
+}
+
+export async function deleteLesson(id: number) {
+  await db.lesson.delete({ where: { id, profileId: await getProfileId() } });
 }
 
 /** Yeni ders üret ve kaydet. Konu verilmezse günün zayıf konusu seçilir. */
@@ -114,6 +127,21 @@ export async function createLesson(topic?: string) {
     db.card.findMany({ where: { profileId: await getProfileId() }, orderBy: { createdAt: "desc" }, take: 30, select: { front: true } }),
   ]);
   const target = targetPack(profile.targetLanguage);
+
+  // Konunun ilk dersi varsa hazır bankadan gelir: anında ve hatasız (lib/lesson-bank)
+  const ready = bankLesson(target.code, chosen, profile.nativeLanguage);
+  if (ready && !(await db.lesson.count({ where: { profileId: profile.id, topic: chosen } }))) {
+    const { draft } = sanitize(ready); // şıkları karıştırır
+    const lesson = await db.lesson.create({
+      data: {
+        profileId: profile.id,
+        date: dayKey(),
+        topic: chosen,
+        content: JSON.stringify({ draft, answers: {}, flags: [] } satisfies StoredContent),
+      },
+    });
+    return toDTO(lesson);
+  }
 
   const { system, prompt } = buildLessonPrompt({
     topic: chosen,
@@ -129,7 +157,20 @@ export async function createLesson(topic?: string) {
     maxTokens: 4500,
     task: "lesson.generate",
   });
-  const { draft, reasons, source, corrected, dropped, rewritten } = await ensureLessonQuality(data, { system, prompt }, profile.nativeLanguage ?? "tr", target);
+  const { draft, reasons, source, corrected, dropped, rewritten } = await ensureLessonQuality(
+    data,
+    { system, prompt },
+    profile.nativeLanguage ?? "tr",
+    target,
+    // Küçük yerel model hatalı cevap anahtarı yazabiliyor: her cümle ayrıca denetlenir
+    getProvider() === "local"
+      ? async (sentence) => {
+          const lang = getLanguage(profile.nativeLanguage);
+          const c = await checkSentence({ sentence, text: sentence, task: "An example sentence in a grammar lesson.", level: "B2", lang, target });
+          return c.original === c.corrected;
+        }
+      : undefined,
+  );
   if (reasons.length) {
     // Tek etiket (dışa aktarma tek "bad" etiketin düzeltmesini kullanır). Düzeltilmiş hal tam ve
     // sorunsuzsa aynı girdinin doğru cevabı olarak saklanır.
@@ -210,7 +251,12 @@ export function wordDiff(given: string, answer: string) {
   return { same: meaningful, wrongForm, extra, missing };
 }
 
-const FILLER_WORDS = new Set(["not", "a", "an", "the", "to"]);
+const FILLER_WORDS = new Set([
+  ...["not", "a", "an", "the", "to"],
+  ...["der", "die", "das", "den", "dem", "ein", "eine", "nicht", "zu"],
+  ...["le", "la", "les", "un", "une", "de", "ne", "pas"],
+  ...["не", "в", "на", "и"],
+]);
 
 /** Model tırnakları bazen bozuyor: ''go'' → 'go', baştaki eksik tırnağı tamamla. */
 function tidyQuotes(text: string) {
@@ -290,7 +336,7 @@ export async function answerExercise(lessonId: number, index: number, given: str
       // Doğruysa modelin açıklaması bazen kendisiyle çelişiyor; kuralın kendi açıklamasını göster.
       // Yanlış çeviride modelin açıklaması öğrencinin cümlesine özel; boşluklularda ayrıca kişisel geri bildirim üretilir.
       feedbackTr: !correct && isSentence ? check.explanationTr : undefined,
-      explanationTr: correct ? `Bu cevap da doğru. ${ex.explanationTr}` : ex.explanationTr,
+      explanationTr: correct ? `${(await getT()).lesson.alsoCorrect} ${ex.explanationTr}` : ex.explanationTr,
     };
     if (!correct && !isSentence) {
       result.feedbackTr = await answerFeedback(ex.prompt, value, ex.answer, ex.explanationTr, lesson.topic);
@@ -327,6 +373,8 @@ export async function answerExercise(lessonId: number, index: number, given: str
   });
   if (updated.score !== null) {
     await markBlockCompleted("lesson");
+    const total = parseContent(updated).draft.exercises.length;
+    if (total) await recordDailyResult(updated.score / total);
     // Ders hatalı soru işaretlenmeden bittiyse üretilen ders iyi bir örnek sayılır.
     if (!parseContent(updated).flags?.length) {
       await addLabel(updated.aiCallId, { verdict: "good", source: "rule", reason: "completed_no_flags" });

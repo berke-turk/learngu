@@ -4,6 +4,7 @@ import { cache } from "react";
 import { db } from "@/lib/db";
 import type { Profile } from "@/lib/generated/prisma/client";
 import { isLanguageCode } from "@/lib/languages";
+import { GOALS, goalOf } from "@/lib/plan";
 import type { ProfileDTO } from "@/lib/profile-types";
 import { targetPack, type TargetPack } from "@/lib/prompts/target";
 import { isTargetLanguageCode } from "@/lib/target-languages";
@@ -67,13 +68,14 @@ export type ProfileInput = {
   avatar?: unknown;
   nativeLanguage?: unknown;
   targetLanguage?: unknown;
+  dailyGoalMinutes?: unknown;
 };
 
 const MAX_NAME = 40;
 
 /** Formdan gelen alanları doğrular; yalnızca geçerli olanları döner. */
 export function parseProfileInput(input: ProfileInput, { partial }: { partial: boolean }) {
-  const data: { name?: string; avatar?: string; nativeLanguage?: string; targetLanguage?: string } = {};
+  const data: { name?: string; avatar?: string; nativeLanguage?: string; targetLanguage?: string; dailyGoalMinutes?: number } = {};
   if (input.name !== undefined || !partial) {
     const name = String(input.name ?? "").trim().replace(/\s+/g, " ").slice(0, MAX_NAME);
     if (!name) throw new UserError("profileNameRequired");
@@ -92,6 +94,10 @@ export function parseProfileInput(input: ProfileInput, { partial }: { partial: b
   if (input.targetLanguage !== undefined || !partial) {
     if (!isTargetLanguageCode(input.targetLanguage, { availableOnly: true })) throw new UserError("profileLanguage");
     data.targetLanguage = input.targetLanguage;
+  }
+  if (input.dailyGoalMinutes !== undefined) {
+    const goal = GOALS.find((g) => g === Number(input.dailyGoalMinutes));
+    if (goal) data.dailyGoalMinutes = goal;
   }
   if (data.nativeLanguage && data.targetLanguage && data.nativeLanguage === data.targetLanguage) {
     throw new UserError("profileSameLanguage");
@@ -115,6 +121,7 @@ export async function listProfileDTOs(): Promise<ProfileDTO[]> {
     nativeLanguage: p.nativeLanguage,
     targetLanguage: p.targetLanguage,
     cefrLevel: p.cefrLevel,
+    dailyGoalMinutes: goalOf(p.dailyGoalMinutes),
     streakDays: p.streakDays,
     placementDone: p.placementDone,
     counts: { cards: p._count.cards, lessons: p._count.lessons, conversations: p._count.conversations },

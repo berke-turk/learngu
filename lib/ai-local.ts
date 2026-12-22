@@ -35,6 +35,8 @@ async function load(modelPath: string): Promise<LocalState> {
   return { llama, model, context, modelPath };
 }
 
+const disposed = new WeakSet<LocalState>();
+
 async function getState() {
   const modelPath = localModelPathSetting();
   if (!modelPath) {
@@ -42,12 +44,15 @@ async function getState() {
   }
   const current = g.localAI ? await g.localAI.catch(() => null) : null;
   if (current && current.modelPath !== modelPath) {
-    // Kurulum ekranında başka model seçildi: eskisini bellekten at
-    g.localAI = undefined;
-    await enqueue(async () => {
-      await current.context.dispose();
-      await current.model.dispose();
-    });
+    // Kurulum ekranında başka model seçildi: eskisini bellekten at (aynı anda gelen iki istek iki kez atmasın)
+    if (!disposed.has(current)) {
+      disposed.add(current);
+      g.localAI = undefined;
+      await enqueue(async () => {
+        await current.context.dispose();
+        await current.model.dispose();
+      });
+    }
   }
   g.localAI ??= load(modelPath).catch((err) => {
     g.localAI = undefined; // bir sonraki istekte tekrar denensin
@@ -61,6 +66,28 @@ function enqueue<T>(task: () => Promise<T>): Promise<T> {
   const run = (g.localAIQueue ?? Promise.resolve()).then(task, task);
   g.localAIQueue = run.catch(() => undefined);
   return run;
+}
+
+/** Modeli önden yükle; hata ilk gerçek istekte gösterilir. */
+export function warmLocal() {
+  getState().catch(() => undefined);
+}
+
+/** API'ye geçilince modeli bellekten at (yaklaşık 5 GB). Süren istek varsa önce o biter. */
+export function releaseLocal() {
+  const state = g.localAI;
+  if (!state) return;
+  g.localAI = undefined;
+  state
+    .then((s) => {
+      if (disposed.has(s)) return;
+      disposed.add(s);
+      return enqueue(async () => {
+        await s.context.dispose();
+        await s.model.dispose();
+      });
+    })
+    .catch(() => undefined);
 }
 
 export type LocalMessage = { role: "user" | "assistant"; content: string };

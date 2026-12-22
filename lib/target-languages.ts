@@ -120,8 +120,8 @@ export const TARGET_LANGUAGES = [
     romanization: false,
     alphabetCourse: false,
     tts: null,
-    available: false,
-    beta: false,
+    available: true,
+    beta: true,
   },
   {
     code: "ru",

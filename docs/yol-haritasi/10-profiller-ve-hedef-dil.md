@@ -1,6 +1,6 @@
 # 10 · Yerel profiller, çoklu hedef dil ve alfabe farkı
 
-15 Ara 2026 · Durum: **1. aşama yapıldı** (yerel profiller). **Fransızca (2. aşama) ve Rusça + Kiril alfabe kursu (3. aşama) beta olarak açıldı.** Diğer diller plan.
+15 Ara 2026 · Durum: **1. aşama yapıldı** (yerel profiller). **Fransızca (2. aşama) ve Rusça + Kiril alfabe kursu (3. aşama) beta olarak açıldı; Almanca 22 Ara 2026'da beta olarak eklendi (cihaz sesiyle).** Diğer diller plan.
 
 ### Beta durumu (15 Ara 2026)
 
@@ -122,7 +122,7 @@ Qwen3-8B; Rusça, Japonca, Çince, Fransızca, İspanyolca ve Almancada iyi. Kor
 | İngilizce | Latin | var | doğrudan | yok | ✅ açık |
 | Fransızca | Latin + aksan | var (espeak-ng gerekli; şimdilik cihaz sesi) | doğrudan + harf çubuğu | yok | 🧪 beta |
 | İspanyolca, İtalyanca, Portekizce | Latin + aksan | var | doğrudan + harf çubuğu | yok | 2 |
-| Almanca | Latin + ä ö ü ß | **yok** (Piper) | doğrudan + harf çubuğu | yok | 2 (ses motoruyla) |
+| Almanca | Latin + ä ö ü ß | **yok** (şimdilik cihaz sesi; Piper) | doğrudan + harf çubuğu | yok | 🧪 beta |
 | Japonca | kana + kanji | var | romaji → kana | hiragana, katakana | 3 |
 | Çince | Han | var | pinyin | yok (pinyin tonları) | 3 |
 | Rusça | Kiril | **yok** (şimdilik cihaz sesi; Piper) | translit / ekran klavyesi | Kiril | 🧪 beta |

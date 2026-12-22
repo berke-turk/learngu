@@ -12,12 +12,12 @@ export const getSavedNativeLanguage = cache(async (): Promise<string | null> => 
   return profile?.nativeLanguage ?? null;
 });
 
-/** Ana dil; henüz seçilmediyse tarayıcı dilinden tahmin, o da yoksa Türkçe. */
+/** Ana dil; henüz seçilmediyse tarayıcı dilinden tahmin, listede olmayan bir dilse İngilizce. */
 export const getNativeLanguage = cache(async (): Promise<Language> => {
   const saved = await getSavedNativeLanguage();
   if (saved) return getLanguage(saved);
   const guess = guessLanguage((await headers()).get("accept-language"));
-  return getLanguage(guess);
+  return getLanguage(guess ?? "en");
 });
 
 export async function getLocale(): Promise<Locale> {

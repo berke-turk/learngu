@@ -57,6 +57,8 @@ export type ReadingDTO = {
 
 export type ReadingStateDTO = {
   reading: ReadingDTO | null;
+  /** Bitmiş metinler, yeniden eskiye */
+  completed: { id: number; date: string; topicLabel: string; titleEn: string; score: number; total: number }[];
   topics: { key: string; label: string }[];
   suggestedTopic: string;
 };

@@ -1,16 +1,18 @@
 import "server-only";
-import { BLOCKS, type BlockKey } from "@/lib/blocks";
+import type { BlockKey } from "@/lib/blocks";
 import { dayKey } from "@/lib/dates";
 import { db } from "@/lib/db";
-import { getProfileId } from "@/lib/profile";
+import { todaysPlan } from "@/lib/plan";
+import { getProfile, getProfileId } from "@/lib/profile";
 
 /** Bir günün seriye sayılması için gereken en az çalışma süresi (dk). */
 export const STREAK_MIN_MINUTES = 10;
 /** Tek blokta günlük üst sınır: açık unutulan sekme saatlerce süre yazmasın. */
 const MAX_BLOCK_MINUTES = 240;
 
-function targetOf(block: BlockKey) {
-  return BLOCKS.find((b) => b.key === block)?.minutes ?? 30;
+/** Bloğun bugünkü hedef süresi (profilin günlük hedefine göre). */
+async function targetOf(block: BlockKey, now: Date) {
+  return todaysPlan(await getProfile(), now).find((b) => b.key === block)?.minutes ?? 30;
 }
 
 /**
@@ -26,7 +28,7 @@ export async function addStudyMinutes(block: BlockKey, minutes = 1, now = new Da
   if ((existing?.minutes ?? 0) >= MAX_BLOCK_MINUTES) return existing;
 
   const total = (existing?.minutes ?? 0) + minutes;
-  const reachedTarget = (block === "vocab" || block === "speaking") && total >= targetOf(block);
+  const reachedTarget = (block === "vocab" || block === "speaking") && total >= (await targetOf(block, now));
   const session = await db.studySession.upsert({
     where: key,
     create: { profileId, date, block, minutes, completed: reachedTarget },

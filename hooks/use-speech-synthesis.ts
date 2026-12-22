@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useTargetLanguage } from "@/components/i18n-provider";
+import { usesDeviceVoice } from "@/lib/platform";
 
 const AUTO_KEY = "speak.autoRead";
 /** Bir ses çalmaya başlayınca diğer tüm okuyucular sussun (iki ses üst üste binmesin). */
@@ -46,7 +47,7 @@ export function useDeviceVoiceAvailable(lang: string) {
  */
 export function useSpeechSynthesis(voice?: string) {
   const target = useTargetLanguage();
-  const device = target.code !== "en";
+  const device = usesDeviceVoice(target.code);
   const deviceVoice = useDeviceVoiceAvailable(target.bcp47);
   const [speakingText, setSpeakingText] = useState<string | null>(null);
   const [loadingText, setLoadingText] = useState<string | null>(null);
@@ -61,6 +62,13 @@ export function useSpeechSynthesis(voice?: string) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const requestRef = useRef<AbortController | null>(null);
   const urlCache = useRef(new Map<string, string>());
+  /** Süren okumayı bekleyen (canlı konuşma): ses bitince, kesilince ya da çalınamayınca çözülür */
+  const settleRef = useRef<(() => void) | null>(null);
+
+  const settle = useCallback(() => {
+    settleRef.current?.();
+    settleRef.current = null;
+  }, []);
 
   const stop = useCallback(() => {
     if (typeof window !== "undefined" && window.speechSynthesis?.speaking) window.speechSynthesis.cancel();
@@ -70,6 +78,24 @@ export function useSpeechSynthesis(voice?: string) {
     audioRef.current = null;
     setSpeakingText(null);
     setLoadingText(null);
+    settle();
+  }, [settle]);
+
+  /** Kokoro sesini indirir (ya da önbellekten verir). */
+  const load = useCallback(async (text: string, v: string | undefined, speed: number, signal?: AbortSignal) => {
+    const key = `${v}|${speed}|${text}`;
+    const hit = urlCache.current.get(key);
+    if (hit) return hit;
+    const res = await fetch("/api/tts", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, voice: v, speed }),
+      signal,
+    });
+    if (!res.ok) throw new Error(`TTS ${res.status}`);
+    const url = URL.createObjectURL(await res.blob());
+    urlCache.current.set(key, url);
+    return url;
   }, []);
 
   const idRef = useRef(Symbol("tts"));
@@ -101,59 +127,72 @@ export function useSpeechSynthesis(voice?: string) {
   const speak = useCallback(
     /**
      * voiceOverride: bu okuma için farklı bir Kokoro sesi (ör. seçili metnin bulunduğu sohbetin sesi).
+     * Dönen söz, ses bitince ya da kesilince çözülür (canlı konuşma bunu bekler).
      * speedOverride: yalnızca bu okuma için hız (ör. "yavaş dinle"); kayıtlı hız ayarı değişmez.
      */
-    async (text: string, voiceOverride?: string, speedOverride?: number) => {
+    async (text: string, voiceOverride?: string, speedOverride?: number): Promise<void> => {
       const v = voiceOverride ?? voice;
       const speed = speedOverride ?? rate;
       stop();
       window.dispatchEvent(new CustomEvent(STOP_OTHERS, { detail: idRef.current }));
       setSpeakingText(text);
+      let finished!: () => void;
+      const ended = new Promise<void>((resolve) => (finished = resolve));
+      settleRef.current = finished;
       if (device) {
         const synth = window.speechSynthesis;
-        if (!synth) return setSpeakingText(null);
+        if (!synth) {
+          stop();
+          return;
+        }
         const u = new SpeechSynthesisUtterance(text);
         u.lang = target.bcp47;
         const dv = pickDeviceVoice(target.bcp47);
         if (dv) u.voice = dv;
         u.rate = speed;
-        u.onend = u.onerror = () => setSpeakingText((t) => (t === text ? null : t));
+        u.onend = u.onerror = () => {
+          setSpeakingText((t) => (t === text ? null : t));
+          if (settleRef.current === finished) settle();
+        };
         synth.speak(u);
-        return;
+        return ended;
       }
-      const key = `${v}|${speed}|${text}`;
+      const controller = new AbortController();
+      requestRef.current = controller;
       try {
-        let url = urlCache.current.get(key);
-        if (!url) {
-          setLoadingText(text);
-          const controller = new AbortController();
-          requestRef.current = controller;
-          const res = await fetch("/api/tts", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text, voice: v, speed }),
-            signal: controller.signal,
-          });
-          if (!res.ok) throw new Error(`TTS ${res.status}`);
-          url = URL.createObjectURL(await res.blob());
-          urlCache.current.set(key, url);
-          setLoadingText(null);
-        }
+        if (!urlCache.current.has(`${v}|${speed}|${text}`)) setLoadingText(text);
+        const url = await load(text, v, speed, controller.signal);
+        // Beklerken durdurulduysa ya da başka bir okuma başladıysa çalma
+        if (requestRef.current !== controller) return;
+        setLoadingText(null);
         const audio = new Audio(url);
         audioRef.current = audio;
-        audio.onended = () => setSpeakingText((t) => (t === text ? null : t));
+        audio.onended = () => {
+          setSpeakingText((t) => (t === text ? null : t));
+          if (audioRef.current === audio) settle();
+        };
         await audio.play();
       } catch (err) {
         setLoadingText(null);
         setSpeakingText((t) => (t === text ? null : t));
         const name = (err as Error).name;
         if (name === "AbortError") return; // kullanıcı durdurdu
+        if (requestRef.current === controller) settle();
         // NotAllowedError: tarayıcı, sayfaya henüz dokunulmadan ses çalmaya izin vermiyor (otomatik okuma).
         // Ses önbellekte kalır; 🔊'ye basınca hemen çalar.
         if (name !== "NotAllowedError") console.warn("Yapay zekâ sesi çalınamadı:", err);
       }
+      return ended;
     },
-    [voice, rate, stop, device, target.bcp47],
+    [voice, rate, stop, load, settle, device, target.bcp47],
+  );
+
+  /** Sıradaki cümlenin sesini önden hazırla (cihaz sesinde gerekmez). */
+  const prefetch = useCallback(
+    (text: string) => {
+      if (!device) load(text, voice, rate).catch(() => undefined);
+    },
+    [device, load, voice, rate],
   );
 
   const setAutoRead = useCallback((v: boolean) => {
@@ -170,6 +209,7 @@ export function useSpeechSynthesis(voice?: string) {
     supported: !device || deviceVoice,
     deviceVoiceMissing: device && !deviceVoice,
     speak,
+    prefetch,
     stop,
     speakingText,
     loadingText,

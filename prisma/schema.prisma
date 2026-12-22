@@ -37,6 +37,8 @@ model Profile {
   conversations Conversation[]
   lessons       Lesson[]
   readings      Reading[]
+  writings      Writing[]
+  weeklyTests   WeeklyTest[]
 }
 
 /// Günlük çalışma kaydı
@@ -63,10 +65,14 @@ model Mistake {
   corrected      String
   type           String // present_perfect, articles, prepositions, word_order, vocabulary, ...
   explanationTr  String
-  source         String // speaking | lesson | writing | placement
+  source         String // speaking | lesson | writing | placement | cards
   flaggedWrong   Boolean  @default(false) // "Bu düzeltme yanlış" — zayıf konu puanına sayılmaz
   conversationId Int?
   aiCallId       Int? // hatayı üreten yapay zekâ çağrısı (AiCall)
+  /// "Hatalarını düzelt": aralıklı tekrar basamağı (lib/mistake-review-rules.ts); reviewDue null: henüz sorulmadı
+  reviewStage    Int       @default(0)
+  reviewDue      DateTime?
+  reviewedAt     DateTime?
   createdAt      DateTime @default(now())
 
   @@index([profileId, type, createdAt])
@@ -110,6 +116,7 @@ model Conversation {
   profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
   id              Int      @id @default(autoincrement())
   scenario        String
+  kind            String   @default("chat") // chat: konuşma koçu | live: canlı konuşma (özeti feedbackSummary)
   messages        String   @default("[]") // JSON
   score           Int?
   feedbackSummary String?
@@ -146,6 +153,41 @@ model Reading {
   createdAt DateTime @default(now())
 
   @@index([profileId, date])
+}
+
+/// Yazma bloğu: öğrencinin metni ve cümle cümle düzeltmesi
+model Writing {
+  profileId Int
+  profile   Profile  @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  id        Int      @id @default(autoincrement())
+  date      String // YYYY-MM-DD
+  level     String
+  task      String // görev anahtarı (lib/writing-types.ts WRITING_TASKS)
+  text      String
+  result    String // JSON: WritingResult
+  score     Int // hatasız cümle yüzdesi (0–100)
+  createdAt DateTime @default(now())
+
+  @@index([profileId, date])
+}
+
+/// Haftalık sınav: öğrencinin kendi kelimeleri, hataları ve derslerinden; seviye yalnızca bununla yükselir
+model WeeklyTest {
+  profileId   Int
+  profile     Profile   @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  id          Int       @id @default(autoincrement())
+  date        String // YYYY-MM-DD
+  questions   String // JSON: StoredTestQuestion[] (cevaplarıyla)
+  answers     String? // JSON: string[]
+  score       Int? // 0–100
+  levelBefore String
+  levelAfter  String?
+  /// Seviye ilerlemesine sayıldı mı (haftada en fazla bir kez)
+  counted     Boolean   @default(false)
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([profileId, createdAt])
 }
 
 /// Her yapay zekâ çağrısı: ileride modeli eğitmek için ham veri (PLAN.md "Kendini eğiten yapı")

@@ -8,14 +8,22 @@ import { getLessonState } from "@/lib/lesson";
 import { getReadingState } from "@/lib/reading";
 import { getLocale } from "@/lib/i18n/server";
 import { INTL_LOCALE, messagesFor } from "@/lib/i18n";
+import { hoursToGoal } from "@/lib/level";
+import { MASTERED_STAGE } from "@/lib/mistake-review-rules";
+import { countDueMistakes } from "@/lib/mistake-review";
 import { mistakeLabel } from "@/lib/mistake-types";
+import { goalOf, todaysPlan } from "@/lib/plan";
 import { getStreak } from "@/lib/study";
+import { weeklyTestDue } from "@/lib/weekly-test";
 
 const NEXT_LEVEL: Record<string, string> = { A1: "A2", A2: "B1", B1: "B2", B2: "C1", C1: "C2" };
 
-export type BlockStatus = "done" | "in_progress" | "todo" | "soon";
+/** optional: bugünün planında yok ama açık; yapılırsa sayılır */
+export type BlockStatus = "done" | "in_progress" | "todo" | "optional";
 
 export type TodayBlock = BlockDef & {
+  /** Bugünün planında mı (değilse isteğe bağlı) */
+  planned: boolean;
   status: BlockStatus;
   minutesDone: number;
   detail: string;
@@ -25,27 +33,31 @@ export type TodayBlock = BlockDef & {
 export async function getToday(now = new Date()) {
   const date = dayKey(now);
   const profileId = await getProfileId();
-  const [profile, sessions, streak, queue, lessonState, readingState] = await Promise.all([
+  const [profile, sessions, streak, queue, lessonState, readingState, dueMistakes, testDue, writing] = await Promise.all([
     getProfile(),
     db.studySession.findMany({ where: { profileId, date } }),
     getStreak(now),
     getQueue(now),
     getLessonState(),
     getReadingState(),
+    countDueMistakes(now),
+    weeklyTestDue(now),
+    db.writing.findFirst({ where: { profileId, date }, orderBy: { id: "desc" }, select: { score: true } }),
   ]);
   const session = (key: string) => sessions.find((s) => s.block === key);
   const locale = await getLocale();
   const m = messagesFor(locale).dashboard;
 
-  const isSunday = now.getDay() === 0;
-  const defs = isSunday ? [...BLOCKS, TEST_BLOCK] : BLOCKS;
+  const plan = new Map(todaysPlan(profile, now).map((p) => [p.key, p]));
+  // Sınav vakti geldiyse ya da bugün yapıldıysa programa girer
+  const showTest = testDue || Boolean(session("test")?.completed);
+  const defs = showTest ? [...BLOCKS, TEST_BLOCK] : BLOCKS;
 
-  const blocks: TodayBlock[] = defs.map((b) => {
+  const blocks: TodayBlock[] = defs.map((def) => {
+    const p = plan.get(def.key);
+    const b = { ...def, minutes: p?.minutes ?? def.minutes };
     const s = session(b.key);
     const minutesDone = s?.minutes ?? 0;
-    if (!b.href) {
-      return { ...b, status: "soon", minutesDone, detail: m.nextVersion };
-    }
     let detail = "";
     let done = s?.completed ?? false;
     if (b.key === "vocab") {
@@ -76,12 +88,18 @@ export async function getToday(now = new Date()) {
       }
     } else if (b.key === "speaking") {
       detail = minutesDone > 0 ? m.spokeMinutes(minutesDone) : m.pickScenario;
+    } else if (b.key === "writing") {
+      detail = writing ? m.wroteScore(writing.score) : m.writeIntro;
+    } else if (b.key === "test") {
+      detail = m.testIntro;
     }
-    const status: BlockStatus = done ? "done" : minutesDone > 0 ? "in_progress" : "todo";
-    return { ...b, status, minutesDone, detail };
+    const status: BlockStatus = done ? "done" : minutesDone > 0 ? "in_progress" : p?.optional ? "optional" : "todo";
+    return { ...b, status, minutesDone, detail, planned: !p?.optional };
   });
+  // Bugünün planı önce, isteğe bağlılar sonra
+  blocks.sort((a, b) => Number(b.planned) - Number(a.planned));
 
-  const active = blocks.filter((b) => b.status !== "soon");
+  const active = blocks.filter((b) => b.planned);
   const plannedMinutes = active.reduce((n, b) => n + b.minutes, 0);
   const doneMinutes = active.reduce((n, b) => n + (b.status === "done" ? b.minutes : Math.min(b.minutesDone, b.minutes)), 0);
   const totalMinutesToday = sessions.reduce((n, s) => n + s.minutes, 0);
@@ -93,8 +111,11 @@ export async function getToday(now = new Date()) {
     nextLevel: NEXT_LEVEL[profile.cefrLevel] ?? null,
     placementDone: profile.placementDone,
     streak,
+    dueMistakes,
+    goal: goalOf(profile.dailyGoalMinutes),
     blocks,
-    next: active.find((b) => b.status !== "done") ?? null,
+    // Bugün bakılacak kart kalmadıysa (ama kelime bloğu bitmiş sayılmadıysa) sıradaki durağı öner
+    next: active.find((b) => b.status !== "done" && !(b.key === "vocab" && queue.totalCards > 0 && !queue.card)) ?? null,
     plannedMinutes,
     doneMinutes,
     remainingMinutes: Math.max(0, plannedMinutes - doneMinutes),
@@ -114,7 +135,7 @@ export async function getProgress(now = new Date()) {
   const intl = INTL_LOCALE[locale];
 
   const profileId = await getProfileId();
-  const [profile, streak, allSessions, cardGroups, lessons, mistakeGroups, mistakeTotal, conversations] =
+  const [profile, streak, allSessions, cardGroups, lessons, mistakeGroups, mistakeTotal, conversations, mastered, tests] =
     await Promise.all([
       getProfile(),
       getStreak(now),
@@ -129,7 +150,9 @@ export async function getProgress(now = new Date()) {
         take: 5,
       }),
       db.mistake.count({ where: { profileId, flaggedWrong: false } }),
-      db.conversation.findMany({ where: { profileId }, select: { messages: true } }),
+      db.conversation.count({ where: { profileId, messages: { contains: '"role":"user"' } } }),
+      db.mistake.count({ where: { profileId, flaggedWrong: false, reviewStage: { gte: MASTERED_STAGE } } }),
+      db.weeklyTest.findMany({ where: { profileId, score: { not: null } }, orderBy: { finishedAt: "desc" }, take: 8 }),
     ]);
 
   const week = weekKeys.map((key, i) => {
@@ -151,6 +174,15 @@ export async function getProgress(now = new Date()) {
     ? (JSON.parse(profile.placementResult) as { weakTopics: { type: string; label: string }[]; date: string })
     : null;
 
+  // B2'ye tahmini varış: son 14 günün (profil daha yeniyse o kadar günün) gerçek ortalamasıyla
+  const hoursLeft = Math.round(hoursToGoal({ level: profile.cefrLevel, progress: profile.levelProgress }, profile.targetLanguage));
+  const age = Math.floor((now.getTime() - profile.createdAt.getTime()) / 86_400_000) + 1;
+  const span = Math.min(14, Math.max(3, age));
+  const since = new Date(now);
+  since.setDate(since.getDate() - (span - 1));
+  const recentMinutes = allSessions.filter((s) => s.date >= dayKey(since)).reduce((n, s) => n + s.minutes, 0);
+  const dailyMinutes = Math.round(recentMinutes / span);
+
   return {
     level: profile.cefrLevel,
     levelProgress: profile.levelProgress,
@@ -165,8 +197,10 @@ export async function getProgress(now = new Date()) {
       done: lessons.length,
       avgScore: lessons.length ? lessons.reduce((n, l) => n + (l.score ?? 0), 0) / lessons.length : null,
     },
-    conversations: conversations.filter((c) => (JSON.parse(c.messages) as { role: string }[]).some((m) => m.role === "user"))
-      .length,
+    conversations,
+    masteredMistakes: mastered,
+    tests: tests.reverse().map((t) => ({ id: t.id, date: t.date, score: t.score!, levelAfter: t.levelAfter ?? t.levelBefore })),
+    forecast: { hoursLeft, dailyMinutes, days: dailyMinutes > 0 ? Math.ceil((hoursLeft * 60) / dailyMinutes) : null },
     topMistakes: mistakeGroups.map((g) => ({ type: g.type, label: mistakeLabel(g.type, locale), count: g._count._all })),
     mistakeTotal,
   };

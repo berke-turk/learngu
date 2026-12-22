@@ -19,8 +19,18 @@ export async function errorResponse(err: unknown) {
     message = e.notFound;
     status = 404;
   } else if (err instanceof AIError) {
-    message = { config: e.noApiKey, refusal: e.refusal, max_tokens: e.maxTokens, parse: e.parse }[err.kind];
-    status = err.kind === "config" ? 503 : 502;
+    message = {
+      config: e.noApiKey,
+      invalid_key: e.invalidKey,
+      rate_limit: e.rateLimit,
+      no_credit: e.noCredit,
+      connection: e.connection,
+      api: e.apiError(err.message),
+      refusal: e.refusal,
+      max_tokens: e.maxTokens,
+      parse: e.parse,
+    }[err.kind];
+    status = { config: 503, invalid_key: 503, rate_limit: 429, no_credit: 402 }[err.kind as string] ?? 502;
   } else if (err instanceof Anthropic.AuthenticationError) {
     message = e.invalidKey;
     status = 503;
@@ -34,7 +44,7 @@ export async function errorResponse(err: unknown) {
     message = e.noCredit;
     status = 402;
   } else if (err instanceof Anthropic.APIError) {
-    message = e.apiError(String(err.status ?? "?"), err.message);
+    message = e.apiError(`${err.status ?? "?"}: ${err.message}`);
     status = 502;
   } else if (err instanceof Error) {
     message = err.message;
