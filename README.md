@@ -28,7 +28,14 @@ Every day Learngu builds a personal study plan for you: vocabulary review, a gra
 
 The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account, no subscription and no cloud server.
 
-## ✨ New in 0.3
+## ✨ New in 0.4
+
+- 🧠 **Eight local models:** Gemma 4 and Qwen3.5 are added (new; not tested in Learngu yet). The setup screen shows language scores, the memory each model needs and whether it fits your graphics card.
+- ⚡ **Much faster install:** on our test PC it went from almost 4 minutes to under 30 seconds, and the progress bar no longer looks stuck.
+- 🔧 **Fixes:** downloaded models show as downloaded and are not downloaded again; graphics memory is shown correctly.
+
+<details>
+<summary><b>New in 0.3</b></summary>
 
 - 🎙️ **Live talk:** hands-free spoken conversation; corrections come when you finish.
 - 🔀 **Two separate models:** choose the general model and the live talk model on their own, switch with one click.
@@ -38,6 +45,8 @@ The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account,
 - 🎤 **Microphone in the desktop app:** speech recognition runs on your computer.
 
 📄 Details and fixed bugs: [0.3.0 release notes (PDF, in Turkish)](docs/Learngu-0.3.0-Guncelleme-Notlari.pdf)
+
+</details>
 
 ## 👀 Take a tour
 

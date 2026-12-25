@@ -1,6 +1,6 @@
 {
   "name": "learngu",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "A local-first AI language tutor with explanations in your native language",
   "private": true,
   "license": "AGPL-3.0-or-later",

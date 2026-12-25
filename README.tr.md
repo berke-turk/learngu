@@ -28,7 +28,14 @@ Learngu her gün sana kişisel bir çalışma programı hazırlar: kelime tekrar
 
 Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, abonelik ya da bulut sunucusu yoktur.
 
-## ✨ 0.3 ile gelenler
+## ✨ 0.4 ile gelenler
+
+- 🧠 **Sekiz yerel model:** Gemma 4 ve Qwen3.5 eklendi (yeni; Learngu'da henüz denenmediler). Kurulum ekranı dil puanlarını, gereken belleği ve modelin ekran kartına sığıp sığmadığını gösterir.
+- ⚡ **Çok daha hızlı kurulum:** denediğimiz bilgisayarda 4 dakikaya yakın süre 30 saniyenin altına indi, ilerleme çubuğu artık takılmıyor.
+- 🔧 **Düzeltmeler:** inen modeller "İndirilmiş" görünür ve yeniden inmez; ekran kartı belleği doğru gösterilir.
+
+<details>
+<summary><b>0.3 ile gelenler</b></summary>
 
 - 🎙️ **Canlı konuşma:** eller serbest sesli sohbet; düzeltmeler sen bitirince gelir.
 - 🔀 **İki ayrı model:** genel model ve canlı konuşma modeli ayrı seçilir, tek tıkla değişir.
@@ -38,6 +45,8 @@ Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, 
 - 🎤 **Masaüstünde mikrofon:** konuşma tanıma bilgisayarında çalışır.
 
 📄 Ayrıntılar ve düzeltilen hatalar: [0.3.0 güncelleme notları (PDF)](docs/Learngu-0.3.0-Guncelleme-Notlari.pdf)
+
+</details>
 
 ## 👀 Özellik turu
 
