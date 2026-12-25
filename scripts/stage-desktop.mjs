@@ -76,17 +76,68 @@ const list = [];
     walk(dep);
   }
 })(JSON.parse(npmTree));
-const packages = list.filter((p) => p !== root && p.includes(`${path.sep}node_modules${path.sep}`)).sort();
+const production = list.filter((p) => p !== root && p.includes(`${path.sep}node_modules${path.sep}`)).sort();
+
+// Arayüz paketleri (lucide-react, @base-ui/react…) derlemede .next'in içine katılır, çalışırken açılmaz.
+// Gerekenler: Next'in derlemede izlediği paketler (*.nft.json), dışarıda bırakılanlar (serverExternalPackages,
+// external-links.json) ve bunların bağımlılıkları. Dosya sayısı doğrudan kurulum süresidir.
+const packageOf = (file) => {
+  const last = [...file.matchAll(/node_modules[\\/](?:@[^\\/]+[\\/])?[^\\/]+/g)].at(-1);
+  return last ? file.slice(0, last.index + last[0].length) : null;
+};
+const findPackage = (from, name) => {
+  for (let dir = from; dir.startsWith(root); dir = path.dirname(dir)) {
+    const candidate = path.join(dir, "node_modules", name);
+    if (production.includes(candidate)) return candidate;
+  }
+  return null;
+};
+const needed = new Set();
+const need = (abs) => {
+  if (!abs || needed.has(abs) || !production.includes(abs)) return;
+  needed.add(abs);
+  const pkg = JSON.parse(fs.readFileSync(path.join(abs, "package.json"), "utf8"));
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.optionalDependencies, ...pkg.peerDependencies })) need(findPackage(abs, name));
+};
+const { config } = JSON.parse(fs.readFileSync(path.join(root, ".next", "required-server-files.json"), "utf8"));
+// next ve better-sqlite3'ü electron/server.mjs açar
+for (const name of ["next", "better-sqlite3", ...config.serverExternalPackages]) {
+  const abs = findPackage(root, name);
+  if (!abs) throw new Error(`Çalışma zamanı paketi bulunamadı: ${name}`);
+  need(abs);
+}
+for (const target of Object.values(links)) need(path.join(root, target));
+for (const e of fs.readdirSync(path.join(root, ".next"), { withFileTypes: true, recursive: true })) {
+  if (!e.name.endsWith(".nft.json") || skipNext.some((d) => path.join(e.parentPath, e.name).includes(d))) continue;
+  const trace = path.join(e.parentPath, e.name);
+  for (const file of JSON.parse(fs.readFileSync(trace, "utf8")).files) need(packageOf(path.resolve(e.parentPath, file)));
+}
+const packages = production.filter((p) => needed.has(p));
+
+// Çalışırken okunmayan dosyalar: kaynak haritaları, TypeScript kaynakları ve tip tanımları, belgeler.
+// Lisans ve bildirim dosyaları pakette kalır.
+const isLicense = (file) => /licen[sc]e|notice|copying|third.?party/i.test(path.basename(file));
+const unused = (file) => /\.(map|[cm]?tsx?|flow)$/i.test(file) || (/\.(md|markdown)$/i.test(file) && !isLicense(file));
 for (const abs of packages) {
   const rel = path.relative(root, abs);
   fs.cpSync(abs, path.join(server, rel), {
     recursive: true,
     dereference: true,
     // iç içe node_modules ayrı ayrı listede; burada atla
-    filter: (src) => src === abs || !path.relative(abs, src).split(path.sep).includes("node_modules"),
+    filter: (src) =>
+      src === abs ||
+      (!path.relative(abs, src).split(path.sep).includes("node_modules") && !(unused(src) && fs.statSync(src).isFile())),
   });
 }
-console.log(`${packages.length} paket kopyalandı`);
+// Kodu .next'in içinde dağıtılan paketlerin de lisans metni pakette olmalı
+const bundled = production.filter((p) => !needed.has(p));
+for (const abs of bundled) {
+  const to = path.join(server, "licenses", path.relative(path.join(root, "node_modules"), abs));
+  for (const e of fs.readdirSync(abs, { withFileTypes: true })) {
+    if (e.isFile() && isLicense(e.name)) fs.cpSync(path.join(abs, e.name), path.join(to, e.name));
+  }
+}
+console.log(`${packages.length} paket kopyalandı, ${bundled.length} paket derlemenin içinde`);
 
 // Denetim: kopyalanan her paketin bağımlılıkları (geliştirmede kurulu olan isteğe bağlılar dahil)
 // paketin içinde de bulunmalı. Eksik varsa kurulum dosyası üretme: kullanıcıda
@@ -134,8 +185,6 @@ fs.mkdirSync(nodeDir, { recursive: true });
 fs.copyFileSync(process.execPath, path.join(nodeDir, path.basename(process.execPath)));
 console.log(`Node ${process.version} eklendi`);
 
-const size = (dir) =>
-  fs.readdirSync(dir, { withFileTypes: true, recursive: true })
-    .filter((e) => e.isFile())
-    .reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
-console.log(`dist-stage: ${(size(stage) / 1024 ** 2).toFixed(0)} MB`);
+const files = fs.readdirSync(stage, { withFileTypes: true, recursive: true }).filter((e) => e.isFile());
+const size = files.reduce((n, e) => n + fs.statSync(path.join(e.parentPath, e.name)).size, 0);
+console.log(`dist-stage: ${files.length} dosya, ${(size / 1024 ** 2).toFixed(0)} MB`);

@@ -34,3 +34,5 @@ nsis:
   deleteAppDataOnUninstall: false
   artifactName: Learngu-Setup-${version}.${ext}
   license: LICENSE
+  # Dosyaları ikinci kez kopyalamak yerine yerine taşır (kurulum süresi)
+  include: electron/installer.nsh
