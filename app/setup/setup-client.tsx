@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check } from "lucide-react";
-import { useT } from "@/components/i18n-provider";
+import { Check, CircleCheck, CircleX, TriangleAlert } from "lucide-react";
+import { useIntlLocale, useT } from "@/components/i18n-provider";
 import { Logo } from "@/components/logo";
 import { ErrorNote } from "@/components/page-header";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -14,9 +14,10 @@ import { api } from "@/lib/api-client";
 import type { Messages } from "@/lib/i18n";
 import { LANGUAGES } from "@/lib/languages";
 import type { LiveConfig } from "@/lib/live-types";
+import { fitOf, memoryNeed, speedOn, type Fit, type Hardware, type LocalModel } from "@/lib/local-models";
 import { cn } from "@/lib/utils";
 
-type Choice = { id: string; label: string; description: string; sizeGB: number; file: string; installed: boolean };
+type Choice = LocalModel & { installed: boolean; selected: boolean };
 type ApiState = { model: string; baseUrl: string; hasKey: boolean; ready: boolean };
 type SetupState = {
   needsSetup: boolean;
@@ -31,7 +32,7 @@ type SetupState = {
   stt: LiveConfig["stt"];
   /** Telefonda false: model indirme gizlenir */
   localModels: boolean;
-  hardware: { gpu: string | null; vramGB: number; ramGB: number; recommended: string };
+  hardware: Hardware & { recommended: string };
   choices: Choice[];
   download: {
     status: "idle" | "downloading" | "voice" | "done" | "error" | "canceled";
@@ -167,7 +168,7 @@ function Row({
   selected: boolean;
   title: string;
   badge?: string;
-  text: string;
+  text: React.ReactNode;
   action?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -180,7 +181,7 @@ function Row({
             {title}
             {badge && <span className="bg-accent text-accent-foreground rounded-full px-2 py-0.5 text-[0.6875rem]">{badge}</span>}
           </p>
-          <p className="text-muted-foreground text-sm">{text}</p>
+          <div className="text-muted-foreground text-sm">{text}</div>
         </div>
         <div className="flex items-center gap-2">
           {action}
@@ -201,6 +202,101 @@ const List = ({ children }: { children: React.ReactNode }) => (
   <ul className="bg-card border-border divide-border divide-y overflow-hidden rounded-2xl border">{children}</ul>
 );
 
+/** Modeller yan yana: dil puanı ve gereken ekran kartı belleği. Kesikli çizgi kullanıcının kendi kartı. */
+function ModelCompare({ state }: { state: SetupState }) {
+  const t = useT().setup;
+  const intl = useIntlLocale();
+  const n = (v: number) => v.toLocaleString(intl, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  const { hardware: hw, choices } = state;
+  const scale = Math.max(...choices.map((c) => c.cardGB));
+  const card = hw.vramGB > 0 ? hw.vramGB : null;
+  return (
+    <div className="bg-card border-border flex flex-col gap-3 rounded-2xl border p-4">
+      <div>
+        <h3 className="font-bold">{t.compareTitle}</h3>
+        <p className="text-muted-foreground text-sm">{t.compareHelp}</p>
+      </div>
+      <table className="w-full border-collapse text-sm">
+        <thead>
+          <tr className="text-muted-foreground text-left align-bottom text-xs">
+            <th scope="col" className="w-[7.5rem] pb-2 font-medium sm:w-36">
+              {t.colModel}
+            </th>
+            <th scope="col" className="pr-4 pb-2 font-medium">
+              {t.colScore}
+            </th>
+            <th scope="col" className="pb-2 font-medium">
+              {t.colMemory}
+              {card && (
+                <span className="text-foreground mt-0.5 flex items-center gap-1.5">
+                  {card <= scale && <span aria-hidden className="border-muted-foreground h-3.5 border-l-[1.5px] border-dashed" />}
+                  {t.yourCard(Math.round(card))}
+                </span>
+              )}
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {choices.map((c) => (
+            <tr key={c.id} className="hover:bg-muted/60">
+              <th scope="row" className={cn("pr-2 text-left leading-tight", c.id === hw.recommended ? "font-bold" : "font-medium")}>
+                {c.label}
+              </th>
+              <td className="py-0 pr-4">
+                <Bar share={c.score / 100} color="var(--primary)" value={n(c.score)} />
+              </td>
+              <td className="py-0">
+                <Bar share={memoryNeed(c) / scale} color="var(--chart-5)" value={n(memoryNeed(c))} line={card && card <= scale ? card / scale : undefined} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-muted-foreground text-xs">{t.compareNote}</p>
+    </div>
+  );
+}
+
+function Bar({ share, color, value, line }: { share: number; color: string; value: string; line?: number }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div aria-hidden className="relative h-8 flex-1">
+        <div className="absolute top-1/2 left-0 h-2 -translate-y-1/2 rounded-r-[4px]" style={{ width: `${share * 100}%`, background: color }} />
+        {line !== undefined && <div className="border-muted-foreground absolute inset-y-0 border-l-[1.5px] border-dashed" style={{ left: `${line * 100}%` }} />}
+      </div>
+      <span className="w-8 text-right tabular-nums">{value}</span>
+    </div>
+  );
+}
+
+const FIT_ICON: Record<Fit, { icon: typeof Check; className: string }> = {
+  gpu: { icon: CircleCheck, className: "text-success" },
+  partial: { icon: TriangleAlert, className: "text-coral" },
+  cpu: { icon: TriangleAlert, className: "text-coral" },
+  no: { icon: CircleX, className: "text-destructive" },
+};
+
+/** Modelin tek cümlesi, gereksinimleri ve bu bilgisayara uygunluğu. */
+function ModelSpecs({ model, hw }: { model: Choice; hw: Hardware }) {
+  const t = useT().setup;
+  const intl = useIntlLocale();
+  const fit = fitOf(model, hw);
+  const { icon: Icon, className } = FIT_ICON[fit];
+  const size = model.sizeGB.toLocaleString(intl, { maximumFractionDigits: 1 });
+  return (
+    <>
+      <p>{t.models[model.id]}</p>
+      <p>
+        {t.needs(model.cardGB, model.ramGB)} · {t.speed(t.speeds[speedOn(model, hw)])} · {model.installed ? t.installed : t.size(size)}
+      </p>
+      <p className="text-foreground mt-1 flex items-center gap-1.5">
+        <Icon aria-hidden className={cn("size-4 shrink-0", className)} />
+        {t.fits[fit]}
+      </p>
+    </>
+  );
+}
+
 function GeneralModel({ state, busy, send }: { state: SetupState; busy: boolean; send: Send }) {
   const t = useT().setup;
   const [editing, setEditing] = useState<string | null>(null);
@@ -208,7 +304,8 @@ function GeneralModel({ state, busy, send }: { state: SetupState; busy: boolean;
   const d = state.download;
   const downloading = d.status === "downloading" || d.status === "voice";
   const isLocal = state.active === "local" && !state.needsSetup;
-  const listed = state.choices.some((c) => state.modelFile === c.file);
+  const listed = state.choices.some((c) => c.selected);
+  const hw = state.hardware;
 
   return (
     <section id="general" className="flex scroll-mt-6 flex-col gap-3">
@@ -219,35 +316,92 @@ function GeneralModel({ state, busy, send }: { state: SetupState; busy: boolean;
 
       {(downloading || d.status === "error" || (d.status === "done" && d.modelId)) && <Download state={state} busy={busy} send={send} />}
 
-      <List>
-        {state.choices.map((c) => {
-          const using = isLocal && state.modelFile === c.file;
-          return (
+      {state.localModels && (
+        <>
+          <p className="text-muted-foreground text-sm">
+            {hw.vramGB > 0 ? t.gpu(hw.gpuName || (GPU_NAME[hw.gpu ?? ""] ?? ""), Math.round(hw.vramGB), hw.ramGB) : hw.gpu ? t.sharedGpu(hw.ramGB) : t.noGpu(hw.ramGB)}
+          </p>
+          <ModelCompare state={state} />
+          <h3 className="mt-2 font-bold">{t.localTitle}</h3>
+          <List>
+            {state.choices.map((c) => {
+              const using = isLocal && c.selected;
+              return (
+                <Row
+                  key={c.id}
+                  selected={using}
+                  title={c.label}
+                  badge={c.id === hw.recommended ? t.recommended : c.tested ? undefined : t.untested}
+                  text={<ModelSpecs model={c} hw={hw} />}
+                  action={
+                    using ? null : c.installed ? (
+                      <Button variant="outline" disabled={busy} onClick={() => send({ action: "use", id: c.id })}>
+                        {t.use}
+                      </Button>
+                    ) : (
+                      <Button
+                        variant={c.id === hw.recommended && state.needsSetup ? "default" : "outline"}
+                        disabled={busy || downloading}
+                        onClick={() => send({ action: "download", modelId: c.id })}
+                      >
+                        {d.status === "canceled" && d.modelId === c.id ? t.continueDownload : t.download}
+                      </Button>
+                    )
+                  }
+                />
+              );
+            })}
+
             <Row
-              key={c.id}
-              selected={using}
-              title={`${c.label} · ${t.free}`}
-              badge={c.id === state.hardware.recommended ? t.recommended : undefined}
-              text={`${t.models[c.id] ?? c.description} ${using || c.installed ? t.installed : t.size(c.sizeGB)}`}
+              selected={isLocal && !listed}
+              title={t.ownModel}
+              text={state.ownModel ?? (isLocal && !listed ? (state.modelFile ?? "") : t.ownText)}
               action={
-                using ? null : c.installed ? (
-                  <Button variant="outline" disabled={busy} onClick={() => send({ action: "use", id: c.id })}>
+                <>
+                  {state.ownModel && !(isLocal && state.modelFile === state.ownModel) && (
+                    <Button variant="outline" disabled={busy} onClick={() => send({ action: "use", id: "own" })}>
+                      {t.use}
+                    </Button>
+                  )}
+                  <Button variant={state.ownModel ? "ghost" : "outline"} aria-expanded={editing === "own"} onClick={() => setEditing(editing === "own" ? null : "own")}>
+                    {state.ownModel ? t.edit : t.pickFile}
+                  </Button>
+                </>
+              }
+            >
+              {editing === "own" && (
+                <form
+                  className="flex gap-2"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    if (file.trim() && (await send({ action: "file", path: file }))) setEditing(null);
+                  }}
+                >
+                  <Input
+                    autoFocus
+                    value={file}
+                    onChange={(e) => setFile(e.target.value)}
+                    placeholder="C:\Modeller\model.gguf"
+                    aria-label={t.ownText}
+                    spellCheck={false}
+                  />
+                  <Button type="submit" disabled={busy || !file.trim()}>
                     {t.use}
                   </Button>
-                ) : (
-                  <Button
-                    variant={c.id === state.hardware.recommended && state.needsSetup ? "default" : "outline"}
-                    disabled={busy || downloading}
-                    onClick={() => send({ action: "download", modelId: c.id })}
-                  >
-                    {d.status === "canceled" && d.modelId === c.id ? t.continueDownload : t.download}
-                  </Button>
-                )
-              }
-            />
-          );
-        })}
+                </form>
+              )}
+            </Row>
+          </List>
+        </>
+      )}
 
+      {state.localModels && (
+        <div className="mt-2">
+          <h3 className="font-bold">{t.apiTitle}</h3>
+          <p className="text-muted-foreground text-sm">{t.apiHint}</p>
+        </div>
+      )}
+      <List>
         {API_IDS.map((id) => {
           const a = state.apis[id];
           const using = state.active === id && a.ready;
@@ -310,58 +464,9 @@ function GeneralModel({ state, busy, send }: { state: SetupState; busy: boolean;
             />
           )}
         </Row>
-
-        {state.localModels && (
-          <Row
-            selected={isLocal && !listed}
-            title={t.ownModel}
-            text={state.ownModel ?? (isLocal && !listed ? (state.modelFile ?? "") : t.ownText)}
-            action={
-              <>
-                {state.ownModel && !(isLocal && state.modelFile === state.ownModel) && (
-                  <Button variant="outline" disabled={busy} onClick={() => send({ action: "use", id: "own" })}>
-                    {t.use}
-                  </Button>
-                )}
-                <Button variant={state.ownModel ? "ghost" : "outline"} aria-expanded={editing === "own"} onClick={() => setEditing(editing === "own" ? null : "own")}>
-                  {state.ownModel ? t.edit : t.pickFile}
-                </Button>
-              </>
-            }
-          >
-            {editing === "own" && (
-              <form
-                className="flex gap-2"
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  if (file.trim() && (await send({ action: "file", path: file }))) setEditing(null);
-                }}
-              >
-                <Input
-                  autoFocus
-                  value={file}
-                  onChange={(e) => setFile(e.target.value)}
-                  placeholder="C:\Modeller\model.gguf"
-                  aria-label={t.ownText}
-                  spellCheck={false}
-                />
-                <Button type="submit" disabled={busy || !file.trim()}>
-                  {t.use}
-                </Button>
-              </form>
-            )}
-          </Row>
-        )}
       </List>
 
-      {state.localModels && (
-        <p className="text-muted-foreground text-xs">
-          {state.hardware.gpu
-            ? t.gpu(GPU_NAME[state.hardware.gpu] ?? state.hardware.gpu, state.hardware.vramGB, state.hardware.ramGB)
-            : t.noGpu(state.hardware.ramGB)}{" "}
-          {t.source}
-        </p>
-      )}
+      {state.localModels && <p className="text-muted-foreground text-xs">{t.source}</p>}
     </section>
   );
 }

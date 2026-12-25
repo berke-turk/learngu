@@ -128,8 +128,10 @@ Beta means newly added and less tested than English. You pick your level yoursel
 
 1. **Install.** Download `Learngu-Setup-x.y.z.exe` from [Releases](../../releases/latest) and run it. Windows may show "Windows protected your PC" because the app is not code-signed yet: click **More info → Run anyway**.
 2. **First launch.** Pick your native language (you can change it later in Settings), then let the app download the recommended model:
-   - **Qwen3 8B** (~5 GB): best quality; 8 GB+ of graphics memory recommended.
+   - **Qwen3 8B** (~5 GB): the most tested model; 8 GB+ of graphics memory recommended.
    - **Qwen3 4B** (~2.5 GB): lighter, for weak graphics cards or computers without one. Its explanations are noticeably weaker.
+   - **Gemma 4** (E2B, E4B, 12B, 26B) and **Qwen3.5** (4B, 9B) are also listed; they have not been tested in Learngu yet. The setup screen shows each model's language score, the memory it needs and whether it fits your graphics card.
+   - If your computer isn't enough, enter a ChatGPT, Gemini or Claude key instead of downloading a model.
 3. **Find your level.** Take the placement test (or skip it and start at A2). Press **"I don't know"** instead of guessing: the result is more accurate.
 4. **Study every day.** On the Today screen press **Start**: first your mistakes, then words and the stops of the day. Time is counted automatically while you are active.
 5. **Word cards.** Leave **Smart** mode on. **Space** shows the meaning, **1–4** rate it, **Enter** accepts the suggested rating. Open **My words** to search your words or practice any of them again.
@@ -301,4 +303,4 @@ Learngu is released under the [GNU AGPL-3.0](LICENSE). You may use, modify and s
 
 Signing of the Windows installer: [code signing policy](docs/CODE_SIGNING.md).
 
-The models and tools it uses have their own licenses: Qwen3 (Apache 2.0), Kokoro-82M (Apache 2.0), Node.js (MIT), Electron (MIT).
+The models and tools it uses have their own licenses: Qwen3 and Qwen3.5 (Apache 2.0), Gemma 4 (Apache 2.0), Kokoro-82M (Apache 2.0), Node.js (MIT), Electron (MIT).

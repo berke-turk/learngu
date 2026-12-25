@@ -4,8 +4,6 @@ import { apiState, switchToApi } from "@/lib/setup-api";
 export { forgetKey, setAnthropicKey, setLive, setOpenAI } from "@/lib/setup-api";
 
 /** lib/setup.ts'in telefondaki karşılığı: model indirme yok, yalnızca API ayarları. */
-export type ModelChoiceId = never;
-
 export async function getSetupState() {
   return {
     needsSetup: needsSetup(),
@@ -16,7 +14,7 @@ export async function getSetupState() {
     // Telefonun kendi konuşma tanıması kullanılır
     stt: null,
     localModels: false,
-    hardware: { gpu: null, vramGB: 0, ramGB: 0, recommended: "" },
+    hardware: { gpu: null, gpuName: "", vramGB: 0, ramGB: 0, recommended: "" },
     choices: [],
     download: { status: "idle", downloadedBytes: 0, totalBytes: 0 },
   };

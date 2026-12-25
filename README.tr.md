@@ -128,8 +128,10 @@ Beta: yeni eklendi, İngilizce kadar denenmedi. Seviyeni kendin seçersin ve kü
 
 1. **Kur.** [Releases](../../releases/latest) sayfasından `Learngu-Setup-x.y.z.exe`'yi indir ve çalıştır. Uygulama henüz imzalı olmadığı için Windows "Windows bilgisayarınızı korudu" diyebilir: **Ek bilgi → Yine de çalıştır**.
 2. **İlk açılış.** Ana dilini seç (sonra Ayarlar'dan değiştirebilirsin) ve önerilen modelin inmesine izin ver:
-   - **Qwen3 8B** (~5 GB): en iyi kalite, 8 GB+ ekran kartı belleği önerilir.
+   - **Qwen3 8B** (~5 GB): en çok denenen model, 8 GB+ ekran kartı belleği önerilir.
    - **Qwen3 4B** (~2,5 GB): daha hafif; zayıf ekran kartı ya da ekran kartsız bilgisayar için. Açıklamaları belirgin şekilde daha zayıf.
+   - **Gemma 4** (E2B, E4B, 12B, 26B) ve **Qwen3.5** (4B, 9B) de listede; Learngu'da henüz denenmediler. Kurulum ekranı her modelin dil puanını, istediği belleği ve ekran kartına sığıp sığmadığını gösterir.
+   - Bilgisayarın yetmiyorsa model indirmek yerine ChatGPT, Gemini ya da Claude anahtarını girebilirsin.
 3. **Seviyeni bul.** Seviye testini yap (ya da atlayıp A2'den başla). Bilmediğin soruda tahmin etme, **"Bilmiyorum"**a bas: sonuç daha doğru çıkar.
 4. **Her gün çalış.** Bugün ekranında **Başla**'ya bas: önce hataların, sonra kelimeler ve günün durakları. Süre, ekranda aktif olduğun sürece kendiliğinden sayılır.
 5. **Kelime kartları.** **Akıllı** modu seçili bırak. **Boşluk** anlamı gösterir, **1–4** puanlar, **Enter** önerilen puanı seçer. **Kelimelerim**'den kelimelerini arayabilir, istediğini tekrar çalışabilirsin.
@@ -301,4 +303,4 @@ Learngu [GNU AGPL-3.0](LICENSE) lisansıyla dağıtılır. Kodu kullanabilir, de
 
 Windows kurulumunun imzalanması: [kod imzalama politikası](docs/CODE_SIGNING.md) (İngilizce).
 
-Kullanılan modeller ve araçlar kendi lisanslarına tabidir: Qwen3 (Apache 2.0), Kokoro-82M (Apache 2.0), Node.js (MIT), Electron (MIT).
+Kullanılan modeller ve araçlar kendi lisanslarına tabidir: Qwen3 ve Qwen3.5 (Apache 2.0), Gemma 4 (Apache 2.0), Kokoro-82M (Apache 2.0), Node.js (MIT), Electron (MIT).

@@ -15,8 +15,8 @@ import {
   forgetKey,
   switchModel,
   downloadSTT,
-  type ModelChoiceId,
 } from "@/lib/setup";
+import type { LocalModelId } from "@/lib/local-models";
 
 /** Kurulum durumu + ana dil (kayıtlı değilse tarayıcı/işletim sistemi dilinden tahmin). */
 async function fullState() {
@@ -57,7 +57,7 @@ export async function POST(request: Request) {
     };
     switch (body.action) {
       case "download":
-        await startModelDownload(body.modelId as ModelChoiceId);
+        await startModelDownload(body.modelId as LocalModelId);
         break;
       case "cancel":
         await cancelModelDownload();
