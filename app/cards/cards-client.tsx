@@ -1,5 +1,6 @@
 "use client";
 
+import { LoaderCircle } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useIntlLocale, useTargetName, useT } from "@/components/i18n-provider";
@@ -452,6 +453,7 @@ function AddWord({ onAdded }: { onAdded: () => void }) {
           placeholder={t.placeholder}
         />
         <Button type="submit" disabled={!word.trim() || busy}>
+          {busy && <LoaderCircle className="size-4 animate-spin" aria-hidden />}
           {busy ? m.common.adding : t.add}
         </Button>
       </div>
