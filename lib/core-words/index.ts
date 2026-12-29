@@ -1,6 +1,7 @@
 import { DE_WORDS } from "@/lib/core-words/de";
 import { EN_WORDS } from "@/lib/core-words/en";
 import { FR_WORDS } from "@/lib/core-words/fr";
+import { NL_WORDS } from "@/lib/core-words/nl";
 import { RU_WORDS } from "@/lib/core-words/ru";
 
 /**
@@ -20,7 +21,7 @@ export type CoreWord = {
   exampleMeaning: { tr: string; en: string };
 };
 
-const RAW: Record<string, string> = { de: DE_WORDS, en: EN_WORDS, fr: FR_WORDS, ru: RU_WORDS };
+const RAW: Record<string, string> = { de: DE_WORDS, en: EN_WORDS, fr: FR_WORDS, nl: NL_WORDS, ru: RU_WORDS };
 
 export function coreWords(target: string): CoreWord[] {
   return (RAW[target] ?? "")

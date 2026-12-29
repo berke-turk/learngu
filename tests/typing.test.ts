@@ -10,6 +10,8 @@ test("artikel ve not atılır", () => {
   assert.equal(withoutArticle("der Hund"), "Hund");
   assert.equal(withoutArticle("l'eau (f.)"), "eau");
   assert.equal(withoutArticle("sich freuen"), "freuen");
+  assert.equal(withoutArticle("het huis"), "huis");
+  assert.equal(withoutArticle("de fiets"), "fiets");
   assert.equal(withoutArticle("die"), "die"); // tek başına artikel kelimenin kendisi
   assert.equal(withoutArticle("diese"), "diese");
 });

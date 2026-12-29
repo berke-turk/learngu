@@ -37,7 +37,7 @@ Some content is generated or stored in English and shown as is (scenario titles 
 
 ## Adding a native language for AI explanations
 
-AI explanations already work in the 18 languages listed in `lib/languages.ts`. To add one, add an entry there (`code`, English `name`, `native` name, and the Unicode `scripts` it uses, if not Latin). Then test the translate bubble, a lesson and the conversation coach with a local model: small models are much weaker in less common languages, so describe in your PR what you tested.
+AI explanations already work in the 19 languages listed in `lib/languages.ts`. To add one, add an entry there (`code`, English `name`, `native` name, and the Unicode `scripts` it uses, if not Latin). Then test the translate bubble, a lesson and the conversation coach with a local model: small models are much weaker in less common languages, so describe in your PR what you tested.
 
 ## Adding a language to learn
 

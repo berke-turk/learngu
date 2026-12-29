@@ -24,7 +24,7 @@
 | 7 | [Telaffuz](06-telaffuz.md) | Orta | 1–2 gün | Konuşma hedefi için önemli; yeni model indirmesi gerekir |
 | 8 | [Eğitim verisi ve kendi model](05-egitim-verisi.md) | Uzun vade | sürekli | Ticari model hedefinin temeli; kullanım biriktikçe |
 | ✅ | [Kelime kartlarında "Yazarak çalış"](09-yazarak-kelime.md) | Orta | 1,5 gün | Yapıldı: anlamdan yaz, cümleyi dikte et, yazım hataları kaydedilir |
-| ✅ / 🧪 | [Yerel profiller, çoklu hedef dil ve alfabe](10-profiller-ve-hedef-dil.md) | Yüksek | Profiller yapıldı; Almanca, Fransızca ve Rusça beta | Aile profilleri hazır; Almanca, Fransızca ve Rusça (Kiril alfabe kursuyla) beta; diğer diller planlandı |
+| ✅ / 🧪 | [Yerel profiller, çoklu hedef dil ve alfabe](10-profiller-ve-hedef-dil.md) | Yüksek | Profiller yapıldı; Almanca, Felemenkçe, Fransızca ve Rusça beta | Aile profilleri hazır; Almanca, Fransızca ve Rusça (Kiril alfabe kursuyla) beta; diğer diller planlandı |
 | ✅ | [İnceleme ve hızlı öğrenme programı](11-inceleme-ve-hizli-ogrenme.md) | Yüksek | | Hata tekrarı, yazma, haftalık sınav, temel kelimeler, yeni arayüz, Android |
 | ✅ | [Canlı konuşma](12-canli-konusma.md) | Yüksek | | Eller serbest sesli sohbet (yerel, OpenAI ya da Gemini), ayrı canlı model ayarı, masaüstünde mikrofon. Gerçek anahtarla ve telefonda denenmedi |
 

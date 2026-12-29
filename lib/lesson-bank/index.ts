@@ -1,4 +1,5 @@
 import { DE_LESSONS } from "@/lib/lesson-bank/de";
+import { NL_LESSONS } from "@/lib/lesson-bank/nl";
 import type { LessonDraft } from "@/lib/prompts/lesson";
 
 /**
@@ -20,7 +21,7 @@ export type BankLesson = {
   translate: [Text, string, Text][];
 };
 
-const BANK: Record<string, Partial<Record<string, BankLesson>>> = { de: DE_LESSONS };
+const BANK: Record<string, Partial<Record<string, BankLesson>>> = { de: DE_LESSONS, nl: NL_LESSONS };
 
 /** Bu konu için hazır ders; ana dil Türkçe ya da İngilizce değilse yok. */
 export function bankLesson(target: string, topic: string, native: string | null): LessonDraft | null {

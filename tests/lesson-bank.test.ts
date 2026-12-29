@@ -5,11 +5,11 @@ import { findRuleProblems, normalize, repairExercise } from "@/lib/lesson-qualit
 import { LessonSchema } from "@/lib/prompts/lesson";
 import { targetPack } from "@/lib/prompts/target";
 
-for (const topic of bankTopics("de")) {
+for (const [code, topic] of ["de", "nl"].flatMap((c) => bankTopics(c).map((topic) => [c, topic]))) {
   test(`hazır ders ${topic}`, () => {
-    assert.ok(topic in targetPack("de").lessonTopics, "müfredatta yok");
+    assert.ok(topic in targetPack(code).lessonTopics, "müfredatta yok");
     for (const native of ["tr", "en"]) {
-      const l = bankLesson("de", topic, native)!;
+      const l = bankLesson(code, topic, native)!;
       assert.ok(LessonSchema.safeParse(l).success, "şemaya uymuyor (5 örnek, 10 alıştırma)");
       assert.deepEqual(findRuleProblems(l, native), []);
       for (const ex of l.exercises) {

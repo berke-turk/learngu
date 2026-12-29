@@ -7,7 +7,7 @@
 <p align="center"><a href="README.md">English</a> · <b>Türkçe</b></p>
 
 <p align="center">
-  <b>Kendi bilgisayarında çalışan</b> yapay zekâ destekli dil öğretmeni: İngilizce, Almanca, Fransızca, Rusça. Açıklamalar senin ana dilinde.<br/>
+  <b>Kendi bilgisayarında çalışan</b> yapay zekâ destekli dil öğretmeni: İngilizce, Almanca, Felemenkçe, Fransızca, Rusça. Açıklamalar senin ana dilinde.<br/>
   Ücretsiz · internetsiz çalışır · açık kaynak · verilerin sende kalır
 </p>
 
@@ -24,12 +24,13 @@
 
 ---
 
-Learngu her gün sana kişisel bir çalışma programı hazırlar: kelime tekrarı, gramer dersi, dinleme + okuma, konuşma ve yazma. Kurallar ve hata açıklamaları **senin ana dilinde** (Türkçe, İspanyolca, Portekizce, Almanca, Rusça, Arapça, Hintçe, Çince, Japonca, Korece… toplam 18 dil), pratik tamamen **öğrendiğin dilde**. Yaptığın her hata kaydedilir, düzeltene kadar aralıklarla geri gelir.
+Learngu her gün sana kişisel bir çalışma programı hazırlar: kelime tekrarı, gramer dersi, dinleme + okuma, konuşma ve yazma. Kurallar ve hata açıklamaları **senin ana dilinde** (Türkçe, İspanyolca, Portekizce, Almanca, Rusça, Arapça, Hintçe, Çince, Japonca, Korece… toplam 19 dil), pratik tamamen **öğrendiğin dilde**. Yaptığın her hata kaydedilir, düzeltene kadar aralıklarla geri gelir.
 
 Yapay zekâ (Qwen3) ve ses (Kokoro) bilgisayarında çalışır. Hiçbir hesap, abonelik ya da bulut sunucusu yoktur.
 
 ## ✨ 0.4 ile gelenler
 
+- 🇳🇱 **Felemenkçe (beta):** hazır 12 temel ders, 122 temel kelime, 52 senaryo. Açıklamalar da Felemenkçe olabilir.
 - 🧠 **Sekiz yerel model:** Gemma 4 ve Qwen3.5 eklendi (yeni; Learngu'da henüz denenmediler). Kurulum ekranı dil puanlarını, gereken belleği ve modelin ekran kartına sığıp sığmadığını gösterir.
 - ⚡ **Çok daha hızlı kurulum:** denediğimiz bilgisayarda 4 dakikaya yakın süre 30 saniyenin altına indi, ilerleme çubuğu artık takılmıyor.
 - 🔧 **Düzeltmeler:** inen modeller "İndirilmiş" görünür ve yeniden inmez; ekran kartı belleği doğru gösterilir.
@@ -95,7 +96,7 @@ Komşuya mesaj, toplantı ertelemek, şikâyet, iş başvurusu: 12 görev. Her c
 
 <p align="center"><img src="docs/images/tr-lesson.png" alt="Günlük ders" width="720" /></p>
 
-Zayıf olduğun konular ile müfredattaki yeni konular dönüşümlü gelir: kısa anlatım, 5 örnek, 10 alıştırma. Almancanın sekiz temel konusunun ilk dersi elle yazılmıştır ve beklemeden açılır; diğerlerini yapay zekâ üretir ve sorular otomatik denetlenir. Bitirdiğin dersleri istediğin zaman yeniden açabilirsin.
+Zayıf olduğun konular ile müfredattaki yeni konular dönüşümlü gelir: kısa anlatım, 5 örnek, 10 alıştırma. Almancada 8, Felemenkçede 12 temel konunun ilk dersi hazırdır ve beklemeden açılır; diğerlerini yapay zekâ üretir ve sorular otomatik denetlenir. Bitirdiğin dersleri istediğin zaman yeniden açabilirsin.
 
 ### 🎧 Dinleme + okuma
 
@@ -107,7 +108,7 @@ Seviyene uygun kısa bir metin. Önce **görmeden dinler**, soruları cevaplars�
 
 <p align="center"><img src="docs/images/tr-typing.png" alt="Yazarak çalışma" width="49%" /> <img src="docs/images/tr-words.png" alt="Kelimelerim listesi" width="49%" /></p>
 
-Kelimeler, tam unutmak üzereyken geri gelir (**FSRS** aralıklı tekrar). Kartla ya da yazarak çalışırsın; klavyende olmayan harfler (ä ö ü ß, é ç, Kiril) ekrandadır. Uygulamanın her yerinde bir kelimeyi seçip dinleyebilir, çevirebilir, karta ekleyebilirsin.
+Kelimeler, tam unutmak üzereyken geri gelir (**FSRS** aralıklı tekrar). Kartla ya da yazarak çalışırsın; klavyende olmayan harfler (ä ö ü ß, é ë ç, Kiril) ekrandadır. Uygulamanın her yerinde bir kelimeyi seçip dinleyebilir, çevirebilir, karta ekleyebilirsin.
 
 ### 📈 İlerleme
 
@@ -127,6 +128,7 @@ Aynı bilgisayarı birkaç kişi kullanabilir; her **profilin** kelimeleri, ders
 |---|---|---|
 | İngilizce | hazır, seviye testi var | yapay zekâ sesi (Kokoro) |
 | Almanca | **beta** | cihazın Almanca sesi |
+| Felemenkçe | **beta** | cihazın Felemenkçe sesi |
 | Fransızca | **beta** | cihazın Fransızca sesi |
 | Rusça | **beta**, 33 harflik Kiril alfabe kursuyla | cihazın Rusça sesi |
 | İspanyolca, İtalyanca, Portekizce, Japonca, Çince, Korece, Arapça | sırada | |
@@ -205,7 +207,7 @@ Kelimelerin, ilerlemen, ayarların ve modellerin korunur. Hepsi `learngu` klasö
 
 **Bilmen gerekenler:**
 - **Mikrofon.** Ayarlar'dan konuşma tanıma modelini indirirsen (~250 MB) sesin Mac'inde yazıya çevrilir. İndirmezsen konuşma koçunda tarayıcının konuşma servisi kullanılır: Chrome'da Google, Safari'de Apple.
-- **Almanca, Fransızca ve Rusça sesli okuma** Mac'in kendi seslerini kullanır, bunlar iyidir. Ses eksikse **Sistem Ayarları → Erişilebilirlik → Seslendirilen İçerik → Sistem sesi → Sesleri Yönet** bölümünden ekle.
+- **Almanca, Felemenkçe, Fransızca ve Rusça sesli okuma** Mac'in kendi seslerini kullanır, bunlar iyidir. Ses eksikse **Sistem Ayarları → Erişilebilirlik → Seslendirilen İçerik → Sistem sesi → Sesleri Yönet** bölümünden ekle.
 - `npm run desktop` Learngu'yu tarayıcı yerine kendi penceresinde açar. Orada mikrofon için konuşma tanıma modelinin inmiş olması gerekir.
 - `npm install` bir derleme hatasıyla durursa Terminal'de `xcode-select --install` çalıştır ve tekrar dene.
 - Telefondan da kullanmak için: [TELEFON.md](TELEFON.md).
@@ -249,9 +251,9 @@ Telefonda cihaz içi çalışma fikri [@korayaclan](https://github.com/korayacla
 
 - **Konuşma tanıma seni yanlış duyabilir** ya da bir hatanı fark ettirmeden düzeltebilir. Yabancı dilde, gürültüde ve kısa cevaplarda daha sık olur; canlı konuşmadan sonra yanlış cümleyi düzeltebilirsin. Masaüstü uygulamasında mikrofon için konuşma tanıma modeli bir kez indirilir (~250 MB).
 - Hazır kurulum dosyası yalnızca Windows için. macOS ([kılavuz](#-macte-kullanım)) ve Linux kaynak koddan çalışır; paketleme katkılarına açığız.
-- Arayüz Türkçe ve İngilizce (ana dili Türkçe olmayanlar İngilizce arayüz görür); açıklamalar 18 dilde. Yeni bir arayüz dili eklemek kolay: bkz. [CONTRIBUTING.md](CONTRIBUTING.md).
+- Arayüz Türkçe ve İngilizce (ana dili Türkçe olmayanlar İngilizce arayüz görür); açıklamalar 19 dilde. Yeni bir arayüz dili eklemek kolay: bkz. [CONTRIBUTING.md](CONTRIBUTING.md).
 - Yerel modelin açıklama kalitesi dile göre değişir: Türkçe, İspanyolca, Almanca gibi yaygın dillerde iyi; daha az yaygın dillerde 8B model ya da Claude API önerilir.
-- Almanca, Fransızca ve Rusça **beta**: yerel model bu dillerde İngilizceden daha çok hata yapar, seviye testi yok ve sesli okuma için cihazda o dilin sesi gerekir (Windows: Ayarlar → Saat ve dil → Konuşma → Ses ekle).
+- Almanca, Felemenkçe, Fransızca ve Rusça **beta**: yerel model bu dillerde İngilizceden daha çok hata yapar, seviye testi yok ve sesli okuma için cihazda o dilin sesi gerekir (Windows: Ayarlar → Saat ve dil → Konuşma → Ses ekle).
 - Yerel 8B model bazen zayıf çeviri ya da tuhaf soru üretebilir. Kalite kontrolü bunların çoğunu yakalar; yakalayamadıklarını "Bu soru hatalı" ile işaretleyebilirsin.
 
 ## Kaynak koddan çalıştırma

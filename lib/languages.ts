@@ -16,6 +16,7 @@ export const LANGUAGES = [
   { code: "pt", name: "Portuguese (Brazil)", native: "Português", scripts: [] },
   { code: "fr", name: "French", native: "Français", scripts: [] },
   { code: "de", name: "German", native: "Deutsch", scripts: [] },
+  { code: "nl", name: "Dutch", native: "Nederlands", scripts: [] },
   { code: "it", name: "Italian", native: "Italiano", scripts: [] },
   { code: "pl", name: "Polish", native: "Polski", scripts: [] },
   { code: "ru", name: "Russian", native: "Русский", scripts: ["cyrillic"] },

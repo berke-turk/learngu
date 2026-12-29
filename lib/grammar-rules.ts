@@ -4,7 +4,7 @@ import type { MistakeType } from "@/lib/mistake-types";
  * Modelin düzenli olarak kaçırdığı ama kodla kesin yakalanabilen hatalar. Yalnızca istisnasız kurallar
  * buraya girer: emin olunmayan durumda cümleye dokunulmaz.
  */
-export type RuleFix = { original: string; corrected: string; type: MistakeType; rule: "deSein" };
+export type RuleFix = { original: string; corrected: string; type: MistakeType; rule: "deSein" | "nlZijn" | "nlDiminutive" };
 
 /** Perfekt'i her zaman "sein" ile kurulan fiiller (nesne almazlar, "haben" hiçbir anlamda doğru olmaz). */
 const SEIN_ONLY =
@@ -24,8 +24,15 @@ function sein(word: string) {
   return /^\p{Lu}/u.test(word) ? to[0].toUpperCase() + to.slice(1) : to;
 }
 
-export function applyGrammarRules(target: string, sentence: string): { sentence: string; fixes: RuleFix[] } {
-  if (target !== "de") return { sentence, fixes: [] };
+type RuleResult = { sentence: string; fixes: RuleFix[] };
+
+export function applyGrammarRules(target: string, sentence: string): RuleResult {
+  if (target === "de") return german(sentence);
+  if (target === "nl") return dutch(sentence);
+  return { sentence, fixes: [] };
+}
+
+function german(sentence: string): RuleResult {
   const sub = SUBORDINATE.exec(sentence);
   if (sub) {
     const participle = sub[1].split(/\s+/).at(-1)!;
@@ -43,4 +50,58 @@ export function applyGrammarRules(target: string, sentence: string): { sentence:
     sentence: sentence.slice(0, main.index) + to + sentence.slice(main.index + main[1].length),
     fixes: [{ original: `${main[1]} … ${participle}`, corrected: `${to} … ${participle}`, type: "de_perfekt", rule: "deSein" }],
   };
+}
+
+// ── Felemenkçe ───────────────────────────────────────────────────
+
+/** Perfectum'u her zaman "zijn" ile kurulan fiiller ("vertrokken" ve "gevallen" yok: başka anlamları "hebben" alabilir). */
+const ZIJN_ONLY =
+  "gegaan|gekomen|gebleven|geweest|geworden|gebeurd|opgestaan|aangekomen|teruggekomen|thuisgekomen|meegekomen|teruggegaan|weggegaan|meegegaan|uitgegaan|thuisgebleven";
+const TO_ZIJN: Record<string, string> = { heb: "ben", hebt: "bent", heeft: "is", hebben: "zijn" };
+const HEBBEN = Object.keys(TO_ZIJN).join("|");
+// Felemenkçede yan cümleden önce çoğu zaman virgül yoktur ("Ik heb geen idee waar hij gebleven is"): bağlaçta ve
+// başka bir "zijn" biçiminde dur
+const NL_STOP =
+  "en|of|maar|want|dus|dat|die|wat|wie|waar\\p{L}*|hoe\\p{L}*|welke?|wanneer|omdat|doordat|zodat|totdat|nadat|voordat|als|toen|terwijl|sinds|zodra|hoewel|tenzij|is|ben|bent|was|waren|te\\s+zijn|zijn\\s+(?:" +
+  ZIJN_ONLY +
+  ")";
+const NL_GAP = `(?:(?!(?<!\\p{L})(?:${NL_STOP})(?!\\p{L}))[^,.;:!?])*?`;
+// Ortaç ismin önünde sıfat da olabilir ("de aangekomen gasten"): ardından cümle bitmeli ya da edat, bağlaç gelmeli
+const NL_END = "(?=\\s*(?:[,.;:!?…]|$)|\\s+(?:en|maar|want|of|dus|omdat|toen|naar|met|in|op|bij|om|voor|na|tot|uit)(?!\\p{L}))";
+const NL_MAIN = new RegExp(`(?<!\\p{L})(${HEBBEN})(?=(?!\\p{L})${NL_GAP}(?<!\\p{L})(${ZIJN_ONLY})(?!\\p{L})${NL_END})`, "iu");
+const NL_SUBORDINATE = new RegExp(`(?<!\\p{L})(${ZIJN_ONLY})\\s+(${HEBBEN})(?=\\s*(?:[,.;:!?…]|$))`, "iu");
+/** "de meisje": -je ile biten küçültmeler hep "het" alır. "oranje", "kastanje" gibi -nje ile bitenler küçültme değildir. */
+const NL_DIMINUTIVE = /(?<!\p{L})(de)(\s+)(\p{Ll}{2,}(?<!n)je)(?!\p{L})/iu;
+
+const matchCase = (word: string, to: string) => (/^\p{Lu}/u.test(word) ? to[0].toUpperCase() + to.slice(1) : to);
+
+function dutch(sentence: string): RuleResult {
+  const fixes: RuleFix[] = [];
+  let out = sentence;
+  // "u heeft" → "u bent": "u" ikinci kişi gibi çekilir
+  const zijn = (word: string, polite: boolean) =>
+    matchCase(word, polite && word.toLowerCase() === "heeft" ? "bent" : TO_ZIJN[word.toLowerCase()]);
+
+  const sub = NL_SUBORDINATE.exec(out);
+  const main = sub ? null : NL_MAIN.exec(out);
+  if (sub) {
+    const before = out.slice(0, sub.index);
+    const to = zijn(sub[2], /(?<!\p{L})(?:dat|omdat|als|of|toen|nadat|voordat|terwijl|waar)\s+u(?!\p{L})[^,.;:!?]*$/iu.test(before));
+    out = before + sub[0].slice(0, -sub[2].length) + to + out.slice(sub.index + sub[0].length);
+    fixes.push({ original: `${sub[1]} ${sub[2]}`, corrected: `${sub[1]} ${to}`, type: "nl_perfectum", rule: "nlZijn" });
+  } else if (main) {
+    const before = out.slice(0, main.index);
+    const after = out.slice(main.index + main[1].length);
+    const to = zijn(main[1], /(?<!\p{L})u\s+$/iu.test(before) || /^\s+u(?!\p{L})/iu.test(after));
+    out = before + to + after;
+    fixes.push({ original: `${main[1]} … ${main[2]}`, corrected: `${to} … ${main[2]}`, type: "nl_perfectum", rule: "nlZijn" });
+  }
+
+  const small = NL_DIMINUTIVE.exec(out);
+  if (small) {
+    const het = matchCase(small[1], "het");
+    out = out.slice(0, small.index) + het + out.slice(small.index + small[1].length);
+    fixes.push({ original: `${small[1]} ${small[3]}`, corrected: `${het} ${small[3]}`, type: "nl_articles", rule: "nlDiminutive" });
+  }
+  return { sentence: out, fixes };
 }

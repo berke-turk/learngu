@@ -65,6 +65,23 @@ export const MISTAKE_TYPES = {
   de_negation: "Negation (nicht/kein)",
   de_questions: "Question forms",
   de_konjunktiv: "Konjunktiv II (würde, hätte)",
+  // Felemenkçe (hedef dil "nl")
+  nl_verb_forms: "Verb conjugation (ik werk, hij werkt)",
+  nl_articles: "Articles (de/het)",
+  nl_word_order: "Word order (verb position)",
+  nl_separable: "Separable verbs (opstaan)",
+  nl_modals: "Modal verbs (kunnen, moeten)",
+  nl_perfectum: "Perfectum (hebben/zijn)",
+  nl_imperfectum: "Imperfectum (was, had, werkte)",
+  nl_prepositions: "Prepositions (op/aan/in/naar)",
+  nl_pronouns: "Pronouns (mij, hem, ons/onze)",
+  nl_plurals: "Plural forms (-en/-s)",
+  nl_adjectives: "Adjective endings (groot/grote)",
+  nl_negation: "Negation (niet/geen)",
+  nl_questions: "Question forms",
+  nl_er: "The word er",
+  nl_te_infinitive: "Infinitive with te (om ... te)",
+  nl_zou: "Conditional (zou/zouden)",
 } as const;
 
 export type MistakeType = keyof typeof MISTAKE_TYPES;
@@ -91,6 +108,12 @@ export const MISTAKE_TYPES_BY_TARGET: Record<string, readonly MistakeType[]> = {
   de: [
     "de_cases", "de_gender", "de_verb_forms", "de_word_order", "de_separable", "de_modals", "de_perfekt", "de_praeteritum",
     "de_prepositions", "de_pronouns", "de_plurals", "de_adjectives", "de_negation", "de_questions", "de_konjunktiv",
+    "vocabulary", "collocations", "register", "spelling", "other",
+  ],
+  nl: [
+    "nl_verb_forms", "nl_articles", "nl_word_order", "nl_separable", "nl_modals", "nl_perfectum", "nl_imperfectum",
+    "nl_prepositions", "nl_pronouns", "nl_plurals", "nl_adjectives", "nl_negation", "nl_questions", "nl_er",
+    "nl_te_infinitive", "nl_zou",
     "vocabulary", "collocations", "register", "spelling", "other",
   ],
 };

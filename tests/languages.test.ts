@@ -14,7 +14,7 @@ import { WRITING_TASKS } from "@/lib/writing-types";
 
 const open = TARGET_LANGUAGES.filter((l) => l.available).map((l) => l.code);
 
-test("Almanca öğrenilecek dil olarak açık", () => assert.ok(open.includes("de")));
+test("Almanca ve Felemenkçe öğrenilecek dil olarak açık", () => assert.ok(open.includes("de") && open.includes("nl")));
 
 test("ana dili İngilizce olan da profil açabilir", () => {
   assert.ok(isLanguageCode("en"));

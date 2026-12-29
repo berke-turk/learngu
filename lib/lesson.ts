@@ -181,13 +181,16 @@ export async function createLesson(topic?: string) {
     console.log(`[lesson] kalite: ${reasons.join(", ")} · yeniden yazılan: ${list(rewritten)} · çıkarılan: ${list(dropped)}`);
   }
 
+  // Konunun elle yazılmış anlatımı varsa sonraki derslerde de o kalır: yerel model kuralı yanlış anlatabiliyor,
+  // ondan yalnızca yeni cümleler ve sorular gelir
+  const shown = ready ? { ...draft, titleTr: ready.titleTr, explanationTr: ready.explanationTr } : draft;
   const lesson = await db.lesson.create({
     data: {
       profileId: profile.id,
       date: dayKey(),
       topic: chosen,
       aiCallId: callId,
-      content: JSON.stringify({ draft, answers: {}, flags: [] } satisfies StoredContent),
+      content: JSON.stringify({ draft: shown, answers: {}, flags: [] } satisfies StoredContent),
     },
   });
   return toDTO(lesson);
@@ -254,6 +257,7 @@ export function wordDiff(given: string, answer: string) {
 const FILLER_WORDS = new Set([
   ...["not", "a", "an", "the", "to"],
   ...["der", "die", "das", "den", "dem", "ein", "eine", "nicht", "zu"],
+  ...["het", "een", "niet", "te"],
   ...["le", "la", "les", "un", "une", "de", "ne", "pas"],
   ...["не", "в", "на", "и"],
 ]);

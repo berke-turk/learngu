@@ -24,6 +24,7 @@ export function hasSpeech(audio: Float32Array): boolean {
 const HALLUCINATIONS = [
   /^(thanks?( you)?( so much| very much)? for watching|please subscribe|subtitles? by .*|see you (in the )?next (time|video))[.! ]*$/i,
   /^(untertitel(ung)?( |:).*|vielen dank fürs zuschauen|danke fürs zuschauen|copyright wdr.*|swr \d{4}.*|bis zum nächsten mal)[.! ]*$/i,
+  /^(ondertitel(s|ing|d)?( |:).*|bedankt voor het kijken.*)$/i,
   /^(sous-titrage.*|sous-titres.*|merci d'avoir regardé.*|abonnez-vous.*)$/i,
   /^(продолжение следует|субтитры .*|редактор субтитров.*|спасибо за просмотр)[.! …]*$/i,
 ];

@@ -123,6 +123,7 @@ Qwen3-8B; Rusça, Japonca, Çince, Fransızca, İspanyolca ve Almancada iyi. Kor
 | Fransızca | Latin + aksan | var (espeak-ng gerekli; şimdilik cihaz sesi) | doğrudan + harf çubuğu | yok | 🧪 beta |
 | İspanyolca, İtalyanca, Portekizce | Latin + aksan | var | doğrudan + harf çubuğu | yok | 2 |
 | Almanca | Latin + ä ö ü ß | **yok** (şimdilik cihaz sesi; Piper) | doğrudan + harf çubuğu | yok | 🧪 beta |
+| Felemenkçe | Latin + é ë ï | **yok** (şimdilik cihaz sesi; Piper) | doğrudan + harf çubuğu | yok | 🧪 beta (30 Ara 2026) |
 | Japonca | kana + kanji | var | romaji → kana | hiragana, katakana | 3 |
 | Çince | Han | var | pinyin | yok (pinyin tonları) | 3 |
 | Rusça | Kiril | **yok** (şimdilik cihaz sesi; Piper) | translit / ekran klavyesi | Kiril | 🧪 beta |

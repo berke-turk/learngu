@@ -4,7 +4,7 @@ import type { Scenario } from "@/lib/scenarios";
  * Senaryoların hedef dile göre açılış cümleleri (İngilizcesi lib/scenarios.ts `opener`).
  * Rol tanımı (setting) İngilizce kalır; koç prompt'u yeri ve adları o dilin konuşulduğu bir yere
  * uyarlamasını söyler (lib/prompts/target.ts settingNote). Hitap rolün gerektirdiği gibidir:
- * yabancılara, görevlilere vous/вы/Sie; arkadaş ve iş arkadaşlarına tu/ты/du.
+ * yabancılara, görevlilere vous/вы/Sie/u; arkadaş ve iş arkadaşlarına tu/ты/du/je.
  */
 const OPENERS: Record<string, Record<string, string>> = {
   fr: {
@@ -196,6 +196,68 @@ const OPENERS: Record<string, Record<string, string>> = {
     food_cooking: "Ich koche heute Abend und brauche noch Ideen. Was ist dein Lieblingsgericht?",
     debate:
       "Okay, kurze Frage: Findest du es besser, von zu Hause zu arbeiten als im Büro? Ich habe da eine ganz klare Meinung!",
+  },
+  nl: {
+    job_interview: "Hallo, fijn dat u er vandaag bent! Kunt u zich om te beginnen even kort voorstellen?",
+    daily_standup:
+      "Goedemorgen allemaal! Laten we beginnen. Waar heb je gisteren aan gewerkt, en wat staat er vandaag op je planning?",
+    code_review: "Hé, ik heb een paar opmerkingen bij je pull request gezet. Heb je even tijd om ze samen door te nemen?",
+    one_on_one: "Fijn dat je even tijd hebt. En, hoe gaat het deze week met je?",
+    small_talk: "Hé! Ga jij ook koffie halen? Hoe was je weekend?",
+    apartment_rental: "Goedemiddag, met Sabine Keller. U belt over het appartement in de Lindestraat, klopt dat?",
+    doctor: "Goedemorgen, gaat u zitten. Waarmee kan ik u helpen?",
+    free_talk: "Hallo! Waar wil je het vandaag over hebben?",
+    introduce_yourself: "Hoi! Ik ben Lucy. Leuk je te ontmoeten! Hoe heet jij?",
+    coffee_shop: "Hallo, welkom! Wat mag het zijn vandaag?",
+    restaurant: "Goedenavond en welkom! Een tafel voor één persoon, of verwacht u nog iemand?",
+    supermarket: "Hallo! Kunt u alles vinden, of kan ik u helpen met zoeken?",
+    clothes_shopping: "Hallo! Laat het gerust weten als u hulp nodig hebt. Zoekt u iets speciaals?",
+    asking_directions: "O, hallo! U ziet eruit alsof u iets zoekt. Kan ik u helpen?",
+    pharmacy: "Goedemiddag, waarmee kan ik u helpen?",
+    hairdresser: "Hallo, kom binnen en ga lekker zitten! Zo, wat gaan we vandaag doen?",
+    phone_appointment: "Goedemorgen, tandartspraktijk De Glimlach, u spreekt met Grace. Waarmee kan ik u helpen?",
+    public_transport: "Goedemiddag, waar wilt u vandaag naartoe?",
+    airport_checkin: "Goedemorgen! Mag ik uw paspoort, alstublieft? Waar vliegt u vandaag naartoe?",
+    passport_control: "Goedemiddag. Uw paspoort, alstublieft. Wat is de reden van uw bezoek?",
+    hotel_checkin: "Goedenavond, welkom in Hotel aan de Rivier! Heeft u bij ons gereserveerd?",
+    hotel_complaint: "Goedemiddag, ik ben de dienstdoende manager. Ik hoor dat er een probleem is met uw kamer?",
+    taxi: "Goedemiddag! Waar mag ik u naartoe brengen?",
+    lost_luggage: "Goedemiddag, wat vervelend van uw koffer. Mag ik uw instapkaart en uw bagagelabel zien?",
+    car_rental: "Hallo! Heeft u bij ons gereserveerd, of wilt u vandaag een auto huren?",
+    tourist_info: "Hallo en welkom in onze stad! Hoe kan ik u helpen? Bent u hier voor het eerst?",
+    bank_account: "Goedemorgen, gaat u zitten. U wilt bij ons een rekening openen, klopt dat?",
+    city_registration: "Goedemorgen. Heeft u een afspraak? Wat kan ik vandaag voor u doen?",
+    phone_contract: "Hallo! Zoekt u een nieuw abonnement of een nieuwe telefoon?",
+    repair_request: "Hallo, met Kramer. Ah, goedemiddag! Is alles in orde met het appartement?",
+    flatmate: "Hé! Heb je even? Ik dacht, misschien kunnen we bespreken hoe we de dingen in huis regelen.",
+    gym_membership: "Hé, welkom! Wil je je inschrijven bij onze sportschool?",
+    police_report: "Goedemiddag, waarmee kan ik u helpen? Gaat u zitten.",
+    language_school: "Hallo, welkom op onze school! Heeft u interesse in een van onze cursussen?",
+    tech_interview:
+      "Hallo, ik ben Raj. Vandaag wil ik samen met u een klein systeem ontwerpen. Bent u er klaar voor? Laten we beginnen met een URL-shortener. Hoe zou u dat aanpakken?",
+    hr_offer:
+      "Hallo! Goed nieuws: het team was erg enthousiast over u, en we willen u graag een aanbod doen. Heeft u een paar minuten om de details door te nemen?",
+    sprint_planning:
+      "Oké, laten we de volgende sprint plannen. Als eerste komt de nieuwe loginpagina. Hoelang denk je dat we daarvoor nodig hebben?",
+    client_demo:
+      "Goedemiddag! We zijn heel benieuwd naar het nieuwe dashboard. Als u er klaar voor bent, laat ons dan maar zien wat u hebt voorbereid.",
+    production_incident:
+      "Hé, we hebben een storing. De checkout-API geeft steeds 500-fouten. Kun jij even in de logs kijken? Wat zie je?",
+    onboarding_buddy:
+      "Hoi, welkom in het team! Ik ben Jenny en ik help je deze week op weg. Hoe voel je je op je eerste dag?",
+    performance_review: "Fijn dat je er bent. Laten we met jou beginnen: waar ben je dit jaar het meest trots op?",
+    meetup_networking: "Hé! Dat was een goede presentatie, hè? Ik ben trouwens Daniel. Wat brengt jou hier?",
+    asking_for_help: "Hé, het lijkt erop dat je vastzit. Wat is er aan de hand?",
+    weekend_plans: "Hé! Heb je al plannen voor het weekend? Ik moet er echt even uit.",
+    birthday_party: "Hoi! Volgens mij kennen we elkaar nog niet. Ik ben Jack. Waar ken jij Sarah van?",
+    movies_series: "Oké, ik heb een nieuwe serie nodig. Wat kijk jij op dit moment?",
+    football_match: "Zag je dat? Dat was toch duidelijk een strafschop! Voor wie ben jij vanavond?",
+    first_date: "Hoi! Wat leuk om je eindelijk in het echt te zien. Kon je het makkelijk vinden?",
+    travel_stories: "Vertel, wat is de mooiste reis die je ooit hebt gemaakt? Ik wil alles horen!",
+    hobbies_club: "Hoi! En, wat doe je graag in je vrije tijd?",
+    food_cooking: "Ik kook vanavond en ik heb nog geen idee wat. Wat is jouw lievelingsgerecht?",
+    debate:
+      "Oké, korte vraag: vind jij thuiswerken beter dan werken op kantoor? Ik heb daar een heel duidelijke mening over!",
   },
 };
 

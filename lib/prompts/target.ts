@@ -1,6 +1,7 @@
 import type { Script } from "@/lib/languages";
 import { mistakeTypesFor, type MistakeType } from "@/lib/mistake-types";
 import { DE } from "@/lib/prompts/targets/de";
+import { NL } from "@/lib/prompts/targets/nl";
 
 /**
  * Hedef dile (öğrenilen dil) özel prompt parçaları. Prompt üreticileri (lib/prompts/*) dilin adını,
@@ -11,7 +12,7 @@ import { DE } from "@/lib/prompts/targets/de";
  * `available: true`. Ayrıntılar: docs/yol-haritasi/10-profiller-ve-hedef-dil.md
  */
 export type TargetPack = {
-  code: "en" | "fr" | "ru" | "de";
+  code: "en" | "fr" | "ru" | "de" | "nl";
   /** İngilizce adı: "English", "French" */
   name: string;
   /** Tarayıcı konuşma tanıma ve sesler için BCP 47 kodu */
@@ -436,7 +437,7 @@ Correct parts: в / Wrong form: Москва → Москве / Extra: (none) / 
   },
 };
 
-const PACKS: Record<string, TargetPack> = { en: EN, fr: FR, ru: RU, de: DE };
+const PACKS: Record<string, TargetPack> = { en: EN, fr: FR, ru: RU, de: DE, nl: NL };
 
 export function targetPack(code: string | null | undefined): TargetPack {
   return PACKS[code ?? "en"] ?? EN;

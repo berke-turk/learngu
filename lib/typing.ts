@@ -131,9 +131,9 @@ function stemOf(word: string): string {
 
 /**
  * Kartın başındaki artikel ve sonundaki "(m.)" gibi notlar: örnek cümlede başka biçimde geçebilir
- * ("der Hund" → "einen Hund", "l'eau (f.)" → "d'eau"), bu yüzden arama kelimenin kendisiyle yapılır.
+ * ("der Hund" → "einen Hund", "het huis" → "een huis", "l'eau (f.)" → "d'eau"), bu yüzden arama kelimenin kendisiyle yapılır.
  */
-const ARTICLE = /^(?:(?:der|die|das|le|la|les|un|une|el|los|las|il|lo|gli|sich|to|the|an?)\s+|l['’]|s['’])/i;
+const ARTICLE = /^(?:(?:der|die|das|de|het|een|le|la|les|un|une|el|los|las|il|lo|gli|sich|to|the|an?)\s+|l['’]|s['’])/i;
 
 export function withoutArticle(front: string): string {
   const bare = front.replace(/\s*\([^)]*\)\s*$/, "").trim();

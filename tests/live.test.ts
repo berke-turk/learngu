@@ -59,9 +59,10 @@ test("wav gidiş dönüş ve yeniden örnekleme", () => {
 });
 
 test("Whisper'ın uydurmaları atılır, gerçek cümle kalır", () => {
-  for (const s of ["Thank you for watching!", "Untertitel der Amara.org-Community", "Vielen Dank fürs Zuschauen.", "[Music]", " ... ", "Субтитры сделал DimaTorzok"])
+  for (const s of ["Thank you for watching!", "Untertitel der Amara.org-Community", "Vielen Dank fürs Zuschauen.", "Ondertitels ingediend door de Amara.org gemeenschap", "Bedankt voor het kijken!", "[Music]", " ... ", "Субтитры сделал DimaTorzok"])
     assert.equal(cleanTranscript(s), "", s);
   assert.equal(cleanTranscript(" Vielen Dank, ich nehme den Kuchen."), "Vielen Dank, ich nehme den Kuchen.");
+  assert.equal(cleanTranscript("Bedankt voor het eten."), "Bedankt voor het eten.");
   assert.equal(cleanTranscript("I like it. I like it. I like it. I like it. I like it."), "I like it.");
   assert.equal(cleanTranscript("Nein, nein, das ist gut."), "Nein, nein, das ist gut.");
 });

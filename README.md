@@ -7,7 +7,7 @@
 <p align="center"><b>English</b> · <a href="README.tr.md">Türkçe</a></p>
 
 <p align="center">
-  An AI language tutor that <b>runs on your own computer</b>: English, German, French and Russian, with explanations in your native language.<br/>
+  An AI language tutor that <b>runs on your own computer</b>: English, German, Dutch, French and Russian, with explanations in your native language.<br/>
   Free · works offline · open source · your data stays with you
 </p>
 
@@ -24,12 +24,13 @@
 
 ---
 
-Every day Learngu builds a personal study plan for you: vocabulary review, a grammar lesson, listening + reading, speaking and writing. Rules and mistake explanations come in **your native language** (Turkish, Spanish, Portuguese, German, Russian, Arabic, Hindi, Chinese, Japanese, Korean… 18 languages in total), while the practice itself is fully in **the language you learn**. Every mistake you make is saved and comes back until you get it right.
+Every day Learngu builds a personal study plan for you: vocabulary review, a grammar lesson, listening + reading, speaking and writing. Rules and mistake explanations come in **your native language** (Turkish, Spanish, Portuguese, German, Russian, Arabic, Hindi, Chinese, Japanese, Korean… 19 languages in total), while the practice itself is fully in **the language you learn**. Every mistake you make is saved and comes back until you get it right.
 
 The AI (Qwen3) and the voice (Kokoro) run on your computer. There is no account, no subscription and no cloud server.
 
 ## ✨ New in 0.4
 
+- 🇳🇱 **Dutch (beta):** 12 ready-made core lessons, 122 core words, 52 scenarios. Explanations are available in Dutch too.
 - 🧠 **Eight local models:** Gemma 4 and Qwen3.5 are added (new; not tested in Learngu yet). The setup screen shows language scores, the memory each model needs and whether it fits your graphics card.
 - ⚡ **Much faster install:** on our test PC it went from almost 4 minutes to under 30 seconds, and the progress bar no longer looks stuck.
 - 🔧 **Fixes:** downloaded models show as downloaded and are not downloaded again; graphics memory is shown correctly.
@@ -95,7 +96,7 @@ A message to a neighbour, moving a meeting, a complaint, a job application: 12 t
 
 <p align="center"><img src="docs/images/en-lesson.png" alt="A daily lesson" width="720" /></p>
 
-Your weak topics take turns with new topics from the curriculum: a short explanation, 5 examples and 10 exercises. The first lesson on eight core German topics is hand-written and opens instantly; the others are made by the AI and checked automatically. You can reopen finished lessons any time.
+Your weak topics take turns with new topics from the curriculum: a short explanation, 5 examples and 10 exercises. The first lesson on 8 core German and 12 core Dutch topics is ready-made and opens instantly; the others are made by the AI and checked automatically. You can reopen finished lessons any time.
 
 ### 🎧 Listening + reading
 
@@ -107,7 +108,7 @@ A short text at your level. First you **listen without seeing it** and answer th
 
 <p align="center"><img src="docs/images/en-typing.png" alt="Typing practice" width="49%" /> <img src="docs/images/en-words.png" alt="My words list" width="49%" /></p>
 
-Words come back just before you would forget them (**FSRS** spaced repetition). Study with flashcards or by typing; letters your keyboard doesn't have (ä ö ü ß, é ç, Cyrillic) are on screen. Select any word in the app to hear it, translate it or add it to your cards.
+Words come back just before you would forget them (**FSRS** spaced repetition). Study with flashcards or by typing; letters your keyboard doesn't have (ä ö ü ß, é ë ç, Cyrillic) are on screen. Select any word in the app to hear it, translate it or add it to your cards.
 
 ### 📈 Progress
 
@@ -127,6 +128,7 @@ Several people can use the same computer; each **profile** has its own words, le
 |---|---|---|
 | English | ready, with a placement test | AI voice (Kokoro) |
 | German | **beta** | your device's German voice |
+| Dutch | **beta** | your device's Dutch voice |
 | French | **beta** | your device's French voice |
 | Russian | **beta**, with a 33-letter Cyrillic alphabet course | your device's Russian voice |
 | Spanish, Italian, Portuguese, Japanese, Chinese, Korean, Arabic | planned | |
@@ -205,7 +207,7 @@ Your words, progress, settings and models are kept. They live inside the `learng
 
 **Good to know:**
 - **Microphone.** Download the speech recognition model in Settings (~250 MB) and your voice is turned into text on your Mac. Without it, the conversation coach uses the browser's speech service: Google in Chrome, Apple in Safari.
-- **Reading aloud in German, French and Russian** uses the Mac's own voices, which are good. If a voice is missing, add it in **System Settings → Accessibility → Spoken Content → System voice → Manage Voices**.
+- **Reading aloud in German, Dutch, French and Russian** uses the Mac's own voices, which are good. If a voice is missing, add it in **System Settings → Accessibility → Spoken Content → System voice → Manage Voices**.
 - `npm run desktop` opens Learngu in its own window instead of the browser. The microphone there needs the speech recognition model.
 - If `npm install` fails with a build error, run `xcode-select --install` in Terminal and try again.
 - To use it from your phone too, see [TELEFON.md](TELEFON.md) (in Turkish).
@@ -249,9 +251,9 @@ The idea of running everything on the phone comes from the independent version b
 
 - **Speech recognition can mishear you**, or quietly fix a mistake you made. It happens more in a foreign language, in noise and with very short answers; after a live talk you can change any sentence. In the desktop app the microphone needs a one-time speech recognition download (~250 MB).
 - There is only a Windows installer for now. macOS ([guide](#-using-it-on-a-mac)) and Linux run from source; packaging contributions are welcome.
-- The interface is in English and Turkish (Turkish speakers get the Turkish UI, everyone else English); explanations are in 18 languages. Adding a new UI language is easy: see [CONTRIBUTING.md](CONTRIBUTING.md).
+- The interface is in English and Turkish (Turkish speakers get the Turkish UI, everyone else English); explanations are in 19 languages. Adding a new UI language is easy: see [CONTRIBUTING.md](CONTRIBUTING.md).
 - The quality of the local model's explanations depends on the language: good in widely spoken languages such as Turkish, Spanish or German; for less common languages the 8B model or the Claude API is recommended.
-- German, French and Russian are in **beta**: the local model makes more mistakes in them than in English, there is no placement test, and reading aloud needs a voice for that language on your device (Windows: Settings → Time & language → Speech → Add voices).
+- German, Dutch, French and Russian are in **beta**: the local model makes more mistakes in them than in English, there is no placement test, and reading aloud needs a voice for that language on your device (Windows: Settings → Time & language → Speech → Add voices).
 - The local 8B model sometimes produces a weak translation or an odd question. The quality checks catch most of them; you can flag the rest with "This question is wrong".
 
 ## Running from source

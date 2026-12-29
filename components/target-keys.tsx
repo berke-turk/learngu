@@ -12,6 +12,7 @@ const EXTRA_LETTERS: Record<string, string> = {
   it: "àèéìòù",
   pt: "ãõáâàéêíóôúç",
   de: "äöüß",
+  nl: "éèëïöü",
 };
 
 type Field = HTMLInputElement | HTMLTextAreaElement;
@@ -45,7 +46,7 @@ export function useTargetInput(defaultTranslit = true) {
 }
 
 /**
- * Harf çubuğu: Fransızcada aksanlı harfler, Almancada ä ö ü ß, Rusçada ekran klavyesi ve "Latin → Kiril" anahtarı.
+ * Harf çubuğu: Fransızcada aksanlı harfler, Almancada ä ö ü ß, Felemenkçede é ë ï, Rusçada ekran klavyesi ve "Latin → Kiril" anahtarı.
  * İngilizcede hiçbir şey göstermez.
  */
 export function TargetKeys({
