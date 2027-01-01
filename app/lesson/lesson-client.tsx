@@ -356,10 +356,12 @@ function ExerciseCard({
   const valueRef = useRef<HTMLInputElement>(null);
   const keys = useTargetInput();
   const [busy, setBusy] = useState(false);
+  const [pendingAnswer, setPendingAnswer] = useState<string | null>(null);
 
   async function submit(answer: string) {
     if (busy || result) return;
     setBusy(true);
+    setPendingAnswer(answer);
     onError(null);
     try {
       onChange(
@@ -372,6 +374,7 @@ function ExerciseCard({
       onError((e as Error).message);
     } finally {
       setBusy(false);
+      setPendingAnswer(null);
     }
   }
 
@@ -409,6 +412,7 @@ function ExerciseCard({
         {exercise.kind === "multiple_choice" ? (
           <div className="grid gap-2 sm:grid-cols-3">
             {exercise.options.map((o) => {
+              const checking = busy && pendingAnswer === o;
               const picked = result?.given === o;
               const right = result && o === result.answer;
               return (
@@ -418,13 +422,15 @@ function ExerciseCard({
                   disabled={busy || Boolean(result)}
                   onClick={() => submit(o)}
                   className={cn(
-                    "rounded-lg border-2 px-3 py-2 text-left transition-colors",
-                    !result && "hover:bg-muted",
+                    "flex items-center justify-between gap-2 rounded-lg border-2 px-3 py-2 text-left transition-colors",
+                    !result && !busy && "hover:bg-muted",
+                    checking && "border-primary bg-primary/10 text-primary",
                     right && "border-green-400 bg-green-50 dark:bg-green-950",
                     picked && !result?.correct && "border-red-400 bg-red-50 dark:bg-red-950",
                   )}
                 >
-                  {o}
+                  <span>{o}</span>
+                  {checking && <LoaderCircle className="size-4 shrink-0 animate-spin" aria-hidden />}
                 </button>
               );
             })}
